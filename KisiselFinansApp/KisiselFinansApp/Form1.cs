@@ -20,6 +20,7 @@ using DevExpress.XtraTab;
 using KisiselFinansApp.Models;
 using KisiselFinansApp.Models.Raporlar;
 using KisiselFinansApp.Services;
+using KisiselFinansApp.Services.YapayZeka;
 using KisiselFinansApp.UI;
 
 namespace KisiselFinansApp
@@ -28,6 +29,7 @@ namespace KisiselFinansApp
     {
         private readonly IFinansServisi _finans;
         private readonly IRaporServisi _rapor;
+        private readonly IButceAnalizServisi _analiz;
         private int? _seciliKayitId;
         private bool _yukleniyor;
 
@@ -87,10 +89,11 @@ namespace KisiselFinansApp
         private GridControl _gridSabit = null!;
         private GridControl _gridTrend = null!;
 
-        public Form1(IFinansServisi finansServisi, IRaporServisi raporServisi)
+        public Form1(IFinansServisi finansServisi, IRaporServisi raporServisi, IButceAnalizServisi analizServisi)
         {
             _finans = finansServisi ?? throw new ArgumentNullException(nameof(finansServisi));
             _rapor = raporServisi ?? throw new ArgumentNullException(nameof(raporServisi));
+            _analiz = analizServisi ?? throw new ArgumentNullException(nameof(analizServisi));
 
             InitializeComponent();
             ArayuzuKur();
@@ -208,6 +211,13 @@ namespace KisiselFinansApp
             grpVeri.ItemLinks.Add(Buton(bm, "JSON İçe Aktar", SvgIkonlar.KlasorAc, JsonIceAktar, "JSON yedeğindeki kayıtları ekle."));
             grpVeri.ItemLinks.Add(Buton(bm, "Yazdır", SvgIkonlar.Yazdir, () => _gridKayitlar.ShowRibbonPrintPreview()), true);
             sayfaAna.Groups.Add(grpVeri);
+
+            var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
+            grpYapayZeka.ItemLinks.Add(Buton(bm, "Bütçe Analizi", SvgIkonlar.YapayZeka, YapayZekaPenceresiniAc,
+                "Seçili ayın bütçesini yapay zeka ile yorumlar ve tasarruf önerileri üretir."));
+            grpYapayZeka.ItemLinks.Add(Buton(bm, "Asistana Sor", SvgIkonlar.Sohbet, YapayZekaPenceresiniAc,
+                "Bütçeniz hakkında doğal dille soru sorun (ör. 'Bu ay en çok nereye harcadım?')."));
+            sayfaAna.Groups.Add(grpYapayZeka);
 
             // --- Görünüm
             var sayfaGorunum = new RibbonPage("Görünüm");
@@ -978,6 +988,12 @@ namespace KisiselFinansApp
                 VerileriYukle();
                 Durum($"{adet} kayıt içe aktarıldı.");
             });
+        }
+
+        private void YapayZekaPenceresiniAc()
+        {
+            using var form = new YapayZekaFormu(_analiz, SeciliAy, SeciliYil, $"{AyAdlari[SeciliAy - 1]} {SeciliYil}");
+            form.ShowDialog(this);
         }
 
         private void TemaDegistir()

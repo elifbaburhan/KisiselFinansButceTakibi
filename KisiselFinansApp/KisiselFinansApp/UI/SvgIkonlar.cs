@@ -57,6 +57,15 @@ namespace KisiselFinansApp.UI
         public static SvgImage Yazdir => Olustur(
             "<path class=\"Black\" fill-rule=\"evenodd\" d=\"M8 2h16v8H8zM4 12h24v10h-4v8H8v-8H4zM10 20v8h12v-8z\"/>");
 
+        public static SvgImage YapayZeka => Olustur(
+            "<path class=\"Blue\" d=\"M14 3l2.2 6.3L22.5 11.5l-6.3 2.2L14 20l-2.2-6.3L5.5 11.5l6.3-2.2z\"/>" +
+            "<path class=\"Yellow\" d=\"M24 17l1.3 3.7L29 22l-3.7 1.3L24 27l-1.3-3.7L19 22l3.7-1.3z\"/>" +
+            "<path class=\"Green\" d=\"M8 21l.9 2.6 2.6.9-2.6.9L8 28l-.9-2.6-2.6-.9 2.6-.9z\"/>");
+
+        public static SvgImage Sohbet => Olustur(
+            "<path class=\"Blue\" d=\"M4 5h24v16H13l-6 6v-6H4z\"/>" +
+            "<path fill=\"#FFFFFF\" d=\"M9 11h14v2H9zm0 4h9v2H9z\"/>");
+
         public static SvgImage Tema => Olustur(
             "<path class=\"Black\" fill-rule=\"evenodd\" d=\"M16 3a13 13 0 1 0 0 26 13 13 0 0 0 0-26zm0 2v22a11 11 0 0 1 0-22z\"/>");
     }

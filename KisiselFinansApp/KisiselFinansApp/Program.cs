@@ -1,6 +1,7 @@
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using KisiselFinansApp.Services;
+using KisiselFinansApp.Services.YapayZeka;
 
 namespace KisiselFinansApp
 {
@@ -20,6 +21,12 @@ namespace KisiselFinansApp
             IFinansServisi finansServisi = new FinansServisi();
             IRaporServisi raporServisi = new RaporServisi(finansServisi);
 
+            // Yapay zeka sağlayıcıları öncelik sırasıyla: önce yerel Ollama, yoksa Gemini (anahtar tanımlıysa).
+            using var ollama = new OllamaSaglayici();
+            using var gemini = new GeminiSaglayici();
+            IButceAnalizServisi analizServisi = new ButceAnalizServisi(raporServisi, finansServisi,
+                new IYapayZekaSaglayici[] { ollama, gemini });
+
             try
             {
                 finansServisi.VeritabaniniHazirla();
@@ -30,7 +37,9 @@ namespace KisiselFinansApp
                 return;
             }
 
-            Application.Run(new Form1(finansServisi, raporServisi));
+            _ = Task.Run(ollama.IsitAsync);
+
+            Application.Run(new Form1(finansServisi, raporServisi, analizServisi));
         }
     }
 }
