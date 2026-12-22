@@ -1,3 +1,6 @@
+using DevExpress.LookAndFeel;
+using DevExpress.XtraEditors;
+
 namespace KisiselFinansApp
 {
     internal static class Program
@@ -8,9 +11,13 @@ namespace KisiselFinansApp
         [STAThread]
         static void Main()
         {
-            // To customize application configuration such as set high DPI settings or default font,
-            // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
+
+            WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 9.5f);
+            WindowsFormsSettings.EnableFormSkins();
+            WindowsFormsSettings.ForceDirectXPaint();
+            UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI, "Freshness");
+
             Application.Run(new Form1());
         }
     }
