@@ -1,13 +1,11 @@
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
+using KisiselFinansApp.Services;
 
 namespace KisiselFinansApp
 {
     internal static class Program
     {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
         [STAThread]
         static void Main()
         {
@@ -18,7 +16,21 @@ namespace KisiselFinansApp
             WindowsFormsSettings.ForceDirectXPaint();
             UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI, "Freshness");
 
-            Application.Run(new Form1());
+            // Katmanlar burada birbirine bağlanır: arayüz yalnızca servis arayüzlerini (interface) tanır.
+            IFinansServisi finansServisi = new FinansServisi();
+            IRaporServisi raporServisi = new RaporServisi(finansServisi);
+
+            try
+            {
+                finansServisi.VeritabaniniHazirla();
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show(ex.Message, "Veritabanı Hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            Application.Run(new Form1(finansServisi, raporServisi));
         }
     }
 }

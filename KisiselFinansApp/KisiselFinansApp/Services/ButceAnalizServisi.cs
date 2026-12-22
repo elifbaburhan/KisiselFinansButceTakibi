@@ -11,13 +11,13 @@ namespace KisiselFinansApp.Services
 {
     public class ButceAnalizServisi : IButceAnalizServisi, IDisposable
     {
-        private readonly IFinansServisi _finansServisi;
+        private readonly IRaporServisi _raporServisi;
         private readonly HttpClient _httpClient;
         private readonly bool _ownsHttpClient;
 
-        public ButceAnalizServisi(IFinansServisi finansServisi, HttpClient? httpClient = null)
+        public ButceAnalizServisi(IRaporServisi raporServisi, HttpClient? httpClient = null)
         {
-            _finansServisi = finansServisi ?? throw new ArgumentNullException(nameof(finansServisi));
+            _raporServisi = raporServisi ?? throw new ArgumentNullException(nameof(raporServisi));
             if (httpClient != null)
             {
                 _httpClient = httpClient;
@@ -38,18 +38,10 @@ namespace KisiselFinansApp.Services
             if (ay < 1 || ay > 12)
                 throw new ArgumentOutOfRangeException(nameof(ay), "Ay değeri 1 ile 12 arasında olmalıdır.");
 
-            var islemler = _finansServisi.IslemleriGetir(ay, yil);
-            var butceDurumu = _finansServisi.AylikButceDurumuGetir(ay, yil);
+            var ozet = _raporServisi.AylikOzetHazirla(ay, yil);
+            var butceDurumu = ozet.ButceDurumu.ToDictionary(d => d.Kategori, d => (d.Harcanan, d.Limit));
 
-            decimal toplamGelir = islemler
-                .Where(i => i.Tur == "Gelir")
-                .Sum(i => i.Tutar);
-
-            decimal toplamGider = islemler
-                .Where(i => i.Tur == "Gider")
-                .Sum(i => i.Tutar);
-
-            var rapor = YerelAnalizUret(ay, yil, toplamGelir, toplamGider, islemler.Count, butceDurumu);
+            var rapor = YerelAnalizUret(ay, yil, ozet.ToplamGelir, ozet.ToplamGider, ozet.IslemSayisi, butceDurumu);
 
             // İsteğe bağlı dış AI entegrasyonu: anahtar ortam değişkeninden okunur (asla kaynak koda gömülmez)
             string? apiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");

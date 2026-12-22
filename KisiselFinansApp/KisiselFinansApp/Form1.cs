@@ -18,6 +18,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraLayout;
 using DevExpress.XtraTab;
 using KisiselFinansApp.Models;
+using KisiselFinansApp.Models.Raporlar;
 using KisiselFinansApp.Services;
 using KisiselFinansApp.UI;
 
@@ -25,7 +26,8 @@ namespace KisiselFinansApp
 {
     public partial class Form1 : RibbonForm
     {
-        private readonly GelismisFinansServisi _servis = new();
+        private readonly IFinansServisi _finans;
+        private readonly IRaporServisi _rapor;
         private int? _seciliKayitId;
         private bool _yukleniyor;
 
@@ -56,8 +58,8 @@ namespace KisiselFinansApp
         // İşlem formu
         private LayoutControlGroup _grpIslem = null!;
         private RadioGroup _rgTur = null!;
-        private ComboBoxEdit _cmbKategori = null!;
-        private ComboBoxEdit _cmbHesap = null!;
+        private LookUpEdit _cmbKategori = null!;
+        private LookUpEdit _cmbHesap = null!;
         private ImageComboBoxEdit _cmbOdeme = null!;
         private SpinEdit _spnTutar = null!;
         private DateEdit _dtpTarih = null!;
@@ -85,11 +87,15 @@ namespace KisiselFinansApp
         private GridControl _gridSabit = null!;
         private GridControl _gridTrend = null!;
 
-        public Form1()
+        public Form1(IFinansServisi finansServisi, IRaporServisi raporServisi)
         {
+            _finans = finansServisi ?? throw new ArgumentNullException(nameof(finansServisi));
+            _rapor = raporServisi ?? throw new ArgumentNullException(nameof(raporServisi));
+
             InitializeComponent();
             ArayuzuKur();
             DuzenlemeModu(null);
+            SonKullanilanlariUygula();
             VerileriYukle();
         }
 
@@ -299,13 +305,10 @@ namespace KisiselFinansApp
             _rgTur.Properties.Items.Add(new RadioGroupItem("Gider", "Gider"));
             _rgTur.Properties.Items.Add(new RadioGroupItem("Gelir", "Gelir"));
             _rgTur.EditValue = "Gider";
-            _rgTur.EditValueChanged += (_, _) => KategorileriDoldur(null);
+            _rgTur.EditValueChanged += (_, _) => KategorileriDoldur(_cmbKategori.EditValue as int?);
 
-            _cmbKategori = new ComboBoxEdit();
-            _cmbKategori.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
-
-            _cmbHesap = new ComboBoxEdit();
-            _cmbHesap.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+            _cmbKategori = LookUpOlustur(nameof(Kategori.Ad));
+            _cmbHesap = LookUpOlustur(nameof(HesapOzeti.Hesap));
 
             _cmbOdeme = new ImageComboBoxEdit();
             OdemeYontemleriniEkle(_cmbOdeme.Properties);
@@ -387,6 +390,19 @@ namespace KisiselFinansApp
             return lc;
         }
 
+        private static LookUpEdit LookUpOlustur(string gosterilenAlan)
+        {
+            var l = new LookUpEdit();
+            l.Properties.ValueMember = "Id";
+            l.Properties.DisplayMember = gosterilenAlan;
+            l.Properties.Columns.Add(new LookUpColumnInfo(gosterilenAlan));
+            l.Properties.ShowHeader = false;
+            l.Properties.ShowFooter = false;
+            l.Properties.NullText = "Seçiniz...";
+            l.Properties.SearchMode = SearchMode.AutoComplete;
+            return l;
+        }
+
         private static void ButonSatiriEkle(LayoutControlGroup grup, SimpleButton sol, SimpleButton sag)
         {
             var itmSol = grup.AddItem(string.Empty, sol);
@@ -436,31 +452,31 @@ namespace KisiselFinansApp
             OdemeYontemleriniEkle(repOdeme);
             _gridKayitlar.RepositoryItems.Add(repOdeme);
 
-            var colTarih = Kolon(_viewKayitlar, nameof(FinansKaydi.Tarih), "Tarih", 85);
+            var colTarih = Kolon(_viewKayitlar, nameof(IslemSatiri.Tarih), "Tarih", 85);
             colTarih.DisplayFormat.FormatType = FormatType.DateTime;
             colTarih.DisplayFormat.FormatString = "dd.MM.yyyy";
             colTarih.SortOrder = DevExpress.Data.ColumnSortOrder.Descending;
-            Kolon(_viewKayitlar, nameof(FinansKaydi.Tur), "Tür", 60);
-            Kolon(_viewKayitlar, nameof(FinansKaydi.Kategori), "Kategori", 130);
-            Kolon(_viewKayitlar, nameof(FinansKaydi.HesapAdi), "Hesap", 110);
-            Kolon(_viewKayitlar, nameof(FinansKaydi.OdemeYontemi), "Ödeme", 90).ColumnEdit = repOdeme;
-            var colTutar = ParaKolonu(_viewKayitlar, nameof(FinansKaydi.Tutar), "Tutar", 100);
-            Kolon(_viewKayitlar, nameof(FinansKaydi.TaksitSayisi), "Taksit", 65);
-            Kolon(_viewKayitlar, nameof(FinansKaydi.Not), "Not", 160);
+            Kolon(_viewKayitlar, nameof(IslemSatiri.Tur), "Tür", 60);
+            Kolon(_viewKayitlar, nameof(IslemSatiri.Kategori), "Kategori", 130);
+            Kolon(_viewKayitlar, nameof(IslemSatiri.Hesap), "Hesap", 110);
+            Kolon(_viewKayitlar, nameof(IslemSatiri.OdemeYontemi), "Ödeme", 90).ColumnEdit = repOdeme;
+            var colTutar = ParaKolonu(_viewKayitlar, nameof(IslemSatiri.Tutar), "Tutar", 100);
+            Kolon(_viewKayitlar, nameof(IslemSatiri.TaksitSayisi), "Taksit", 65);
+            Kolon(_viewKayitlar, nameof(IslemSatiri.Aciklama), "Açıklama", 160);
 
-            _viewKayitlar.Columns[nameof(FinansKaydi.Kategori)].Summary.Add(DevExpress.Data.SummaryItemType.Count, nameof(FinansKaydi.Kategori), "{0} kayıt");
+            _viewKayitlar.Columns[nameof(IslemSatiri.Kategori)].Summary.Add(DevExpress.Data.SummaryItemType.Count, nameof(IslemSatiri.Kategori), "{0} kayıt");
 
             _viewKayitlar.CustomColumnDisplayText += (_, e) =>
             {
-                if (e.Column.FieldName != nameof(FinansKaydi.TaksitSayisi) || e.ListSourceRowIndex < 0) return;
-                if (_viewKayitlar.GetListSourceRowCellValue(e.ListSourceRowIndex, nameof(FinansKaydi.TaksitliMi)) is true)
+                if (e.Column.FieldName != nameof(IslemSatiri.TaksitSayisi) || e.ListSourceRowIndex < 0) return;
+                if (_viewKayitlar.GetListSourceRowCellValue(e.ListSourceRowIndex, nameof(IslemSatiri.TaksitliMi)) is true)
                     e.DisplayText = $"{e.Value} taksit";
                 else
                     e.DisplayText = "Tek çekim";
             };
 
-            RenkKurali(_viewKayitlar, colTutar, $"[{nameof(FinansKaydi.Tur)}] = 'Gelir'", "Green Text");
-            RenkKurali(_viewKayitlar, colTutar, $"[{nameof(FinansKaydi.Tur)}] = 'Gider'", "Red Text");
+            RenkKurali(_viewKayitlar, colTutar, $"[{nameof(IslemSatiri.Tur)}] = 'Gelir'", "Green Text");
+            RenkKurali(_viewKayitlar, colTutar, $"[{nameof(IslemSatiri.Tur)}] = 'Gider'", "Red Text");
 
             _viewKayitlar.RowClick += (_, e) => { if (e.RowHandle >= 0) SeciliKaydiAl(); };
             _viewKayitlar.KeyDown += (_, e) =>
@@ -483,9 +499,9 @@ namespace KisiselFinansApp
             _gridHesaplar = Izgara(_viewHesaplar);
             _gridHesaplar.Dock = DockStyle.Top;
             _gridHesaplar.Height = 170;
-            Kolon(_viewHesaplar, nameof(HesapSatiri.Hesap), "Hesap", 160);
-            var colBakiye = ParaKolonu(_viewHesaplar, nameof(HesapSatiri.Bakiye), "Bakiye", 110);
-            RenkKurali(_viewHesaplar, colBakiye, $"[{nameof(HesapSatiri.Bakiye)}] < 0", "Red Text");
+            Kolon(_viewHesaplar, nameof(HesapOzeti.Hesap), "Hesap", 160);
+            var colBakiye = ParaKolonu(_viewHesaplar, nameof(HesapOzeti.Bakiye), "Bakiye", 110);
+            RenkKurali(_viewHesaplar, colBakiye, $"[{nameof(HesapOzeti.Bakiye)}] < 0", "Red Text");
             _viewHesaplar.FocusedRowChanged += (_, _) => SeciliHesapGecmisiniGoster();
 
             _lblHesapBaslik = new LabelControl
@@ -499,14 +515,14 @@ namespace KisiselFinansApp
 
             var viewGecmis = YeniView(salt: true);
             _gridHesapGecmisi = Izgara(viewGecmis);
-            var colGTarih = Kolon(viewGecmis, nameof(FinansKaydi.Tarih), "Tarih", 80);
+            var colGTarih = Kolon(viewGecmis, nameof(IslemSatiri.Tarih), "Tarih", 80);
             colGTarih.DisplayFormat.FormatType = FormatType.DateTime;
             colGTarih.DisplayFormat.FormatString = "dd.MM.yyyy";
-            Kolon(viewGecmis, nameof(FinansKaydi.Kategori), "Kategori", 120);
-            var colGTutar = ParaKolonu(viewGecmis, nameof(FinansKaydi.Tutar), "Tutar", 90);
-            Kolon(viewGecmis, nameof(FinansKaydi.Not), "Not", 120);
-            RenkKurali(viewGecmis, colGTutar, $"[{nameof(FinansKaydi.Tur)}] = 'Gelir'", "Green Text");
-            RenkKurali(viewGecmis, colGTutar, $"[{nameof(FinansKaydi.Tur)}] = 'Gider'", "Red Text");
+            Kolon(viewGecmis, nameof(IslemSatiri.Kategori), "Kategori", 120);
+            var colGTutar = ParaKolonu(viewGecmis, nameof(IslemSatiri.Tutar), "Tutar", 90);
+            Kolon(viewGecmis, nameof(IslemSatiri.Aciklama), "Açıklama", 120);
+            RenkKurali(viewGecmis, colGTutar, $"[{nameof(IslemSatiri.Tur)}] = 'Gelir'", "Green Text");
+            RenkKurali(viewGecmis, colGTutar, $"[{nameof(IslemSatiri.Tur)}] = 'Gider'", "Red Text");
 
             tabHesap.Controls.Add(_gridHesapGecmisi);
             tabHesap.Controls.Add(_lblHesapBaslik);
@@ -543,11 +559,11 @@ namespace KisiselFinansApp
             // Sabitler
             var viewSabit = YeniView(salt: true);
             _gridSabit = Izgara(viewSabit);
-            Kolon(viewSabit, nameof(TekrarlayanSabit.Baslik), "Başlık", 120);
-            Kolon(viewSabit, nameof(TekrarlayanSabit.Tur), "Tür", 55);
-            Kolon(viewSabit, nameof(TekrarlayanSabit.Kategori), "Kategori", 110);
-            ParaKolonu(viewSabit, nameof(TekrarlayanSabit.Tutar), "Tutar", 85);
-            Kolon(viewSabit, nameof(TekrarlayanSabit.AyinGunu), "Gün", 45);
+            Kolon(viewSabit, nameof(SabitSatiri.Baslik), "Başlık", 120);
+            Kolon(viewSabit, nameof(SabitSatiri.Tur), "Tür", 55);
+            Kolon(viewSabit, nameof(SabitSatiri.Kategori), "Kategori", 110);
+            ParaKolonu(viewSabit, nameof(SabitSatiri.Tutar), "Tutar", 85);
+            Kolon(viewSabit, nameof(SabitSatiri.AyinGunu), "Gün", 45);
 
             // Trend
             var viewTrend = YeniView(salt: true);
@@ -646,79 +662,77 @@ namespace KisiselFinansApp
 
         private void VerileriYukle()
         {
-            int ay = SeciliAy;
-            int yil = SeciliYil;
-
-            KategorileriDoldur(_servis.SonKategori);
-
-            var hesaplar = _servis.HesapBakiyeleriniGetir();
-            string? oncekiHesap = (_viewHesaplar.GetFocusedRow() as HesapSatiri)?.Hesap;
-
-            string? formHesap = _cmbHesap.SelectedItem?.ToString() ?? _servis.SonHesapAdi;
-            _cmbHesap.Properties.Items.Clear();
-            _cmbHesap.Properties.Items.AddRange(hesaplar.Keys.ToArray());
-            _cmbHesap.SelectedItem = formHesap;
-            if (_cmbHesap.SelectedIndex < 0 && _cmbHesap.Properties.Items.Count > 0) _cmbHesap.SelectedIndex = 0;
-            if (!_seciliKayitId.HasValue) _cmbOdeme.EditValue = _servis.SonOdemeYontemi;
-
-            _gridHesaplar.DataSource = hesaplar.Select(h => new HesapSatiri(h.Key, h.Value)).ToList();
-            if (oncekiHesap != null)
+            Guvenli(() =>
             {
-                int handle = _viewHesaplar.LocateByValue(nameof(HesapSatiri.Hesap), oncekiHesap);
-                if (handle >= 0) _viewHesaplar.FocusedRowHandle = handle;
-            }
+                int ay = SeciliAy;
+                int yil = SeciliYil;
 
-            var ozet = _servis.AylikOzetHazirla(ay, yil);
-            _lblGelir.Text = $"{ozet.ToplamGelir:N2} ₺";
-            _lblGider.Text = $"{ozet.ToplamGider:N2} ₺";
-            _lblNet.Text = $"{ozet.NetBakiye:N2} ₺";
-            _lblNet.Appearance.ForeColor = ozet.NetBakiye < 0 ? RenkGider : RenkNet;
-            _lblOran.Text = $"%{ozet.TasarrufOrani:0.0}";
-            _lblTaksit.Text = $"{ozet.GelecekAyTaksitYuku:N2} ₺";
+                KategorileriDoldur(_cmbKategori.EditValue as int?);
 
-            decimal toplamGider = ozet.ToplamGider;
-            _gridKategori.DataSource = ozet.KategoriDagilimi
-                .Where(x => x.Value > 0)
-                .OrderByDescending(x => x.Value)
-                .Select(x => new KategoriSatiri(x.Key, x.Value, toplamGider <= 0 ? 0 : (double)(x.Value / toplamGider * 100m)))
-                .ToList();
+                var hesaplar = _finans.HesaplariGetir();
+                int? oncekiHesap = (_viewHesaplar.GetFocusedRow() as HesapOzeti)?.Id;
+                object? formHesap = _cmbHesap.EditValue;
+                _cmbHesap.Properties.DataSource = hesaplar;
+                _cmbHesap.EditValue = formHesap is int id && hesaplar.Any(h => h.Id == id) ? id : hesaplar.FirstOrDefault()?.Id;
 
-            _gridLimit.DataSource = _servis.EsikDurumlariniGetir(ay, yil).OrderByDescending(x => x.KullanimYuzdesi).ToList();
-            _gridKumbara.DataSource = _servis.KumbaralariGetir().ToList();
-            _gridSabit.DataSource = _servis.SabitleriGetir().ToList();
-            _gridTrend.DataSource = ozet.AylikTrend
-                .Select(x => new TrendSatiri(x.Key, x.Value.Gelir, x.Value.Gider, x.Value.Gelir - x.Value.Gider))
-                .ToList();
+                _gridHesaplar.DataSource = hesaplar;
+                if (oncekiHesap.HasValue)
+                {
+                    int handle = _viewHesaplar.LocateByValue(nameof(HesapOzeti.Id), oncekiHesap.Value);
+                    if (handle >= 0) _viewHesaplar.FocusedRowHandle = handle;
+                }
 
-            SeciliHesapGecmisiniGoster();
-            TabloyuDoldur();
+                var ozet = _rapor.AylikOzetHazirla(ay, yil);
+                _lblGelir.Text = $"{ozet.ToplamGelir:N2} ₺";
+                _lblGider.Text = $"{ozet.ToplamGider:N2} ₺";
+                _lblNet.Text = $"{ozet.NetBakiye:N2} ₺";
+                _lblNet.Appearance.ForeColor = ozet.NetBakiye < 0 ? RenkGider : RenkNet;
+                _lblOran.Text = $"%{ozet.TasarrufOrani:0.0}";
+                _lblTaksit.Text = $"{ozet.GelecekTaksitYuku:N2} ₺";
+
+                _gridKategori.DataSource = ozet.KategoriDagilimi;
+                _gridLimit.DataSource = ozet.ButceDurumu;
+                _gridTrend.DataSource = ozet.AylikTrend;
+                _gridKumbara.DataSource = _finans.KumbaralariGetir();
+                _gridSabit.DataSource = _finans.SabitleriGetir();
+
+                SeciliHesapGecmisiniGoster();
+                TabloyuDoldur();
+            });
         }
 
-        private void KategorileriDoldur(string? tercih)
+        /// <summary>Uygulama açılışında son kullanılan hesap/kategori/ödeme yöntemini forma getirir.</summary>
+        private void SonKullanilanlariUygula()
         {
-            string tur = _rgTur.EditValue?.ToString() ?? "Gider";
-            string? onceki = tercih ?? _cmbKategori.SelectedItem?.ToString();
+            var son = _finans.SonIslemiGetir();
+            if (son == null) return;
+            _rgTur.EditValue = son.Tur;
+            KategorileriDoldur(son.KategoriId);
+            _cmbHesap.EditValue = son.HesapId;
+            _cmbOdeme.EditValue = son.OdemeYontemi;
+        }
 
-            var kategoriler = _servis.KategorileriGetir(tur);
-            if (kategoriler.Count == 0) kategoriler = _servis.KategorileriGetir();
-
-            _cmbKategori.Properties.Items.Clear();
-            _cmbKategori.Properties.Items.AddRange(kategoriler.Select(k => k.Ad).ToArray());
-            _cmbKategori.SelectedItem = onceki;
-            if (_cmbKategori.SelectedIndex < 0 && _cmbKategori.Properties.Items.Count > 0) _cmbKategori.SelectedIndex = 0;
+        private void KategorileriDoldur(int? tercih)
+        {
+            string tur = _rgTur.EditValue?.ToString() ?? IslemTuru.Gider;
+            var kategoriler = _finans.KategorileriGetir(tur);
+            _cmbKategori.Properties.DataSource = kategoriler;
+            _cmbKategori.EditValue = tercih.HasValue && kategoriler.Any(k => k.Id == tercih.Value)
+                ? tercih.Value
+                : kategoriler.FirstOrDefault()?.Id;
         }
 
         private void SeciliHesapGecmisiniGoster()
         {
-            if (_viewHesaplar.GetFocusedRow() is not HesapSatiri hesap)
+            if (_viewHesaplar.GetFocusedRow() is not HesapOzeti hesap)
             {
                 _lblHesapBaslik.Text = "Hesap hareketlerini görmek için bir hesap seçin";
                 _gridHesapGecmisi.DataSource = null;
                 return;
             }
 
-            var hareketler = _servis.HesapGecmisiniGetir(hesap.Hesap);
-            decimal harcama = hareketler.Where(x => x.Tur == "Gider").Sum(x => x.Tutar);
+            var hareketler = _finans.IslemleriGetir(hesapId: hesap.Id);
+            decimal harcama = hareketler.Where(x => x.Tur == IslemTuru.Gider).Sum(x => x.Tutar);
             _lblHesapBaslik.Text = $"{hesap.Hesap} hareketleri  •  Toplam harcama: {harcama:N2} ₺";
             _gridHesapGecmisi.DataSource = hareketler;
         }
@@ -728,9 +742,7 @@ namespace KisiselFinansApp
             int ay = SeciliAy;
             int yil = SeciliYil;
             var bas = new DateTime(yil, ay, 1);
-            var bit = new DateTime(yil, ay, DateTime.DaysInMonth(yil, ay));
-
-            var liste = _servis.Filtrele(bas, bit, null, null, null, null);
+            var liste = _finans.IslemleriGetir(bas, bas.AddMonths(1).AddDays(-1));
             _gridKayitlar.DataSource = liste;
             _siKayitSayisi.Caption = $"{AyAdlari[ay - 1]} {yil}  •  {liste.Count} kayıt";
         }
@@ -739,23 +751,17 @@ namespace KisiselFinansApp
 
         #region İşlem formu
 
-        private FinansKaydi FormdanKayitOlustur()
+        private Islem FormdanIslemOlustur() => new()
         {
-            int taksit = Convert.ToInt32(_spnTaksitSayisi.Value);
-            return new FinansKaydi
-            {
-                Tur = _rgTur.EditValue?.ToString() ?? "Gider",
-                Kategori = _cmbKategori.SelectedItem?.ToString() ?? "Market / Gıda",
-                HesapAdi = _cmbHesap.SelectedItem?.ToString() ?? "Vadesiz Hesap",
-                OdemeYontemi = _cmbOdeme.EditValue is OdemeYontemi o ? o : OdemeYontemi.BankaKarti,
-                Tutar = _spnTutar.Value,
-                Tarih = _dtpTarih.DateTime,
-                Not = _txtNot.Text,
-                TaksitliMi = _chkTaksitli.Checked,
-                TaksitSayisi = _chkTaksitli.Checked ? taksit : 1,
-                KalanTaksitAy = _chkTaksitli.Checked ? taksit : 0
-            };
-        }
+            Tur = _rgTur.EditValue?.ToString() ?? IslemTuru.Gider,
+            KategoriId = _cmbKategori.EditValue as int? ?? 0,
+            HesapId = _cmbHesap.EditValue as int? ?? 0,
+            OdemeYontemi = _cmbOdeme.EditValue is OdemeYontemi o ? o : OdemeYontemi.BankaKarti,
+            Tutar = _spnTutar.Value,
+            Tarih = _dtpTarih.DateTime.Date,
+            Aciklama = _txtNot.Text,
+            TaksitSayisi = _chkTaksitli.Checked ? Convert.ToInt32(_spnTaksitSayisi.Value) : 1
+        };
 
         private void DuzenlemeModu(int? id)
         {
@@ -778,15 +784,15 @@ namespace KisiselFinansApp
 
         private void SeciliKaydiAl()
         {
-            if (_viewKayitlar.GetFocusedRow() is not FinansKaydi kayit) return;
+            if (_viewKayitlar.GetFocusedRow() is not IslemSatiri kayit) return;
 
             _rgTur.EditValue = kayit.Tur;
-            KategorileriDoldur(kayit.Kategori);
-            _cmbHesap.SelectedItem = kayit.HesapAdi;
+            KategorileriDoldur(kayit.KategoriId);
+            _cmbHesap.EditValue = kayit.HesapId;
             _cmbOdeme.EditValue = kayit.OdemeYontemi;
             _spnTutar.Value = kayit.Tutar;
             _dtpTarih.DateTime = kayit.Tarih;
-            _txtNot.Text = kayit.Not;
+            _txtNot.Text = kayit.Aciklama;
             _chkTaksitli.Checked = kayit.TaksitliMi;
             _spnTaksitSayisi.Value = Math.Max(2, kayit.TaksitSayisi);
             DuzenlemeModu(kayit.Id);
@@ -796,10 +802,10 @@ namespace KisiselFinansApp
         {
             Guvenli(() =>
             {
-                _servis.KayitEkle(FormdanKayitOlustur());
+                int id = _finans.IslemEkle(FormdanIslemOlustur());
                 FormuTemizle();
                 VerileriYukle();
-                Durum("İşlem eklendi.");
+                Durum($"#{id} numaralı işlem eklendi.");
             });
         }
 
@@ -808,13 +814,12 @@ namespace KisiselFinansApp
             if (!_seciliKayitId.HasValue) return;
             Guvenli(() =>
             {
-                var kayit = FormdanKayitOlustur();
-                if (kayit.Tutar <= 0) throw new ArgumentException("Tutar sıfırdan büyük olmalıdır.");
-                kayit.Id = _seciliKayitId.Value;
-                _servis.KayitGuncelle(kayit);
+                var islem = FormdanIslemOlustur();
+                islem.Id = _seciliKayitId.Value;
+                _finans.IslemGuncelle(islem);
                 FormuTemizle();
                 VerileriYukle();
-                Durum("Kayıt güncellendi.");
+                Durum($"#{islem.Id} numaralı işlem güncellendi.");
             });
         }
 
@@ -826,16 +831,17 @@ namespace KisiselFinansApp
                 return;
             }
 
-            if (XtraMessageBox.Show(this, $"#{_seciliKayitId} numaralı kayıt silinsin mi?", "Kaydı Sil",
+            int id = _seciliKayitId.Value;
+            if (XtraMessageBox.Show(this, $"#{id} numaralı işlem kalıcı olarak silinsin mi?", "İşlemi Sil",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             Guvenli(() =>
             {
-                _servis.KayitSil(_seciliKayitId.Value);
+                _finans.IslemSil(id);
                 FormuTemizle();
                 VerileriYukle();
-                Durum("Kayıt silindi.");
+                Durum($"#{id} numaralı işlem silindi.");
             });
         }
 
@@ -847,12 +853,11 @@ namespace KisiselFinansApp
         {
             Guvenli(() =>
             {
-                string ad = _txtEkAlan.Text.Trim();
-                _servis.KategoriEkleVeyaDuzenle(null, ad, _rgTur.EditValue?.ToString() ?? "Gider");
+                string tur = _rgTur.EditValue?.ToString() ?? IslemTuru.Gider;
+                var kategori = _finans.KategoriEkle(_txtEkAlan.Text, tur);
                 _txtEkAlan.Text = string.Empty;
-                KategorileriDoldur(ad);
-                VerileriYukle();
-                Durum($"\"{ad}\" kategorisi eklendi.");
+                KategorileriDoldur(kategori.Id);
+                Durum($"\"{kategori.Ad}\" {tur.ToLowerInvariant()} kategorisi eklendi.");
             });
         }
 
@@ -860,49 +865,52 @@ namespace KisiselFinansApp
         {
             Guvenli(() =>
             {
-                string kat = string.IsNullOrWhiteSpace(_txtEkAlan.Text)
-                    ? (_cmbKategori.SelectedItem?.ToString() ?? string.Empty)
-                    : _txtEkAlan.Text.Trim();
-                _servis.LimitKaydet(kat, _spnEkTutar.Value);
+                Kategori kategori;
+                if (string.IsNullOrWhiteSpace(_txtEkAlan.Text))
+                {
+                    kategori = _cmbKategori.GetSelectedDataRow() as Kategori
+                               ?? throw new InvalidOperationException("Limit için bir kategori seçin ya da adını yazın.");
+                }
+                else
+                {
+                    string ad = _txtEkAlan.Text.Trim();
+                    kategori = _finans.KategorileriGetir(IslemTuru.Gider)
+                                   .FirstOrDefault(k => k.Ad.Equals(ad, StringComparison.CurrentCultureIgnoreCase))
+                               ?? throw new InvalidOperationException($"'{ad}' adında bir gider kategorisi bulunamadı.");
+                }
+
+                _finans.LimitKaydet(kategori.Id, SeciliAy, SeciliYil, _spnEkTutar.Value);
                 _txtEkAlan.Text = string.Empty;
                 VerileriYukle();
-                Durum($"{kat} için {_spnEkTutar.Value:N2} ₺ limit kaydedildi.");
+                Durum($"{kategori.Ad} için {AyAdlari[SeciliAy - 1]} {SeciliYil} itibarıyla {_spnEkTutar.Value:N2} ₺ limit kaydedildi.");
             });
         }
 
         private void KumbaraEkle()
         {
-            if (string.IsNullOrWhiteSpace(_txtEkAlan.Text))
-            {
-                Durum("Kumbara için bir ad girin.");
-                return;
-            }
             Guvenli(() =>
             {
-                _servis.KumbaraEkleVeyaParaEkle(_txtEkAlan.Text.Trim(), _spnEkTutar.Value > 0 ? _spnEkTutar.Value : 20000m, _spnTutar.Value);
+                string ad = _txtEkAlan.Text.Trim();
+                if (ad.Length == 0) throw new InvalidOperationException("Kumbara için bir ad girin.");
+                _finans.KumbaraEkleVeyaParaEkle(ad, _spnEkTutar.Value, _spnTutar.Value);
                 _txtEkAlan.Text = string.Empty;
                 VerileriYukle();
-                Durum("Kumbara güncellendi.");
+                Durum($"\"{ad}\" kumbarası güncellendi.");
             });
         }
 
         private void SabitEkle()
         {
-            if (string.IsNullOrWhiteSpace(_txtEkAlan.Text))
-            {
-                Durum("Sabit işlem için bir başlık girin.");
-                return;
-            }
             Guvenli(() =>
             {
-                _servis.SabitEkle(new TekrarlayanSabit
+                _finans.SabitEkle(new TekrarlayanIslem
                 {
-                    Baslik = _txtEkAlan.Text.Trim(),
-                    Tur = _rgTur.EditValue?.ToString() ?? "Gider",
-                    Kategori = _cmbKategori.SelectedItem?.ToString() ?? "Kira / Faturalar",
-                    HesapAdi = _cmbHesap.SelectedItem?.ToString() ?? "Vadesiz Hesap",
+                    Baslik = _txtEkAlan.Text,
+                    Tur = _rgTur.EditValue?.ToString() ?? IslemTuru.Gider,
+                    KategoriId = _cmbKategori.EditValue as int? ?? 0,
+                    HesapId = _cmbHesap.EditValue as int? ?? 0,
                     OdemeYontemi = _cmbOdeme.EditValue is OdemeYontemi o ? o : OdemeYontemi.BankaKarti,
-                    Tutar = _spnEkTutar.Value > 0 ? _spnEkTutar.Value : 1000m,
+                    Tutar = _spnEkTutar.Value,
                     AyinGunu = Math.Clamp(_dtpTarih.DateTime.Day, 1, 28)
                 });
                 _txtEkAlan.Text = string.Empty;
@@ -915,9 +923,11 @@ namespace KisiselFinansApp
         {
             Guvenli(() =>
             {
-                int adet = _servis.TekrarlayanlariOlustur(SeciliAy, SeciliYil);
+                int adet = _finans.TekrarlayanlariOlustur(SeciliAy, SeciliYil);
                 VerileriYukle();
-                Durum($"{adet} sabit işlem {AyAdlari[SeciliAy - 1]} {SeciliYil} dönemine aktarıldı.");
+                Durum(adet == 0
+                    ? $"{AyAdlari[SeciliAy - 1]} {SeciliYil} için aktarılacak yeni sabit işlem yok."
+                    : $"{adet} sabit işlem {AyAdlari[SeciliAy - 1]} {SeciliYil} dönemine aktarıldı.");
             });
         }
 
@@ -942,7 +952,7 @@ namespace KisiselFinansApp
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             Guvenli(() =>
             {
-                _servis.CsvDisaAktar(dlg.FileName);
+                _rapor.CsvDisaAktar(dlg.FileName);
                 Durum("CSV dışa aktarıldı.");
             });
         }
@@ -953,7 +963,7 @@ namespace KisiselFinansApp
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             Guvenli(() =>
             {
-                _servis.JsonDisaAktar(dlg.FileName);
+                _rapor.JsonDisaAktar(dlg.FileName);
                 Durum("JSON yedeği alındı.");
             });
         }
@@ -964,7 +974,7 @@ namespace KisiselFinansApp
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             Guvenli(() =>
             {
-                int adet = _servis.JsonIceAktar(dlg.FileName);
+                int adet = _finans.JsonIceAktar(dlg.FileName);
                 VerileriYukle();
                 Durum($"{adet} kayıt içe aktarıldı.");
             });
@@ -994,7 +1004,4 @@ namespace KisiselFinansApp
         }
     }
 
-    internal sealed record HesapSatiri(string Hesap, decimal Bakiye);
-    internal sealed record KategoriSatiri(string Kategori, decimal Tutar, double Pay);
-    internal sealed record TrendSatiri(string Donem, decimal Gelir, decimal Gider, decimal Net);
 }
