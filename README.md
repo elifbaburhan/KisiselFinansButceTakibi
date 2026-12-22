@@ -14,7 +14,8 @@ Nesne Tabanlı Programlama dersi dönem projesi olarak C#, DevExpress WinForms v
 - **6 aylık trend** ve **kategori dağılımı**
 - **Dışa/içe aktarma:** Excel (.xlsx), CSV, JSON yedeği, JSON'dan geri yükleme, yazdırma önizleme
 - **Yapay zeka asistanı:** Ayın bütçesini yorumlayıp tasarruf önerileri üretir ve doğal dille sorulan soruları yanıtlar ("Bu ay en çok nereye harcadım?")
-- Açık/karanlık tema ve DevExpress tema seçici
+- **Web paneli görünümünde arayüz:** Gradyan sol menü, renkli özet kartları, halka ve çubuk grafikler, rozetli tablolar, bildirim balonları
+- Açık/karanlık tema (tek tıkla)
 
 ## Kullanılan Teknolojiler
 
@@ -22,7 +23,7 @@ Nesne Tabanlı Programlama dersi dönem projesi olarak C#, DevExpress WinForms v
 |---|---|
 | Dil / Platform | C# 14, .NET 10, Windows Forms |
 | Geliştirme ortamı | Visual Studio 2026 |
-| Arayüz | DevExpress WinForms 26.2 (Ribbon, GridControl, LayoutControl, LookUpEdit, XtraTabControl...) |
+| Arayüz | DevExpress WinForms 26.2 (NavigationFrame, GridControl, AlertControl, LookUpEdit, SpinEdit...) + GDI+ ile özel çizilmiş bileşenler (kart, grafik, menü) |
 | Veritabanı | SQLite |
 | Veri erişimi | Entity Framework Core 10 (Code-First, migration) |
 | Yapay zeka | Ollama (yerel LLM, varsayılan `llama3.2`) ve isteğe bağlı Google Gemini API |
@@ -91,7 +92,7 @@ Uygulama üç katmandan oluşur. Arayüz yalnızca servis **arayüzlerini** (int
 forma constructor üzerinden verilir.
 
 ```
-Arayüz (UI)            Form1, YapayZekaFormu, SvgIkonlar
+Arayüz (UI)            Form1 (kabuk), Sayfalar/*, IslemDialogu, Bilesenler/*
    │  IFinansServisi, IRaporServisi, IButceAnalizServisi
 İş mantığı (Services)  FinansServisi, RaporServisi, ButceAnalizServisi, OllamaSaglayici, GeminiSaglayici
    │  IDepo<T>, FinansDbContext
@@ -103,7 +104,7 @@ Veri erişimi (Data)    FinansDbContext, Depo<T>, Migrations  →  SQLite (finan
 ```
 KisiselFinansApp/KisiselFinansApp/
 ├── Program.cs                 Uygulama girişi, katmanların bağlanması
-├── Form1.cs                   Ana pencere (Ribbon, özet kartları, işlem formu, ızgaralar)
+├── Form1.cs                   Uygulama kabuğu: sol menü, üst çubuk, sayfa çerçevesi, bildirimler
 ├── Models/
 │   ├── TemelVarlik.cs         Soyut temel sınıf, IslemTuru, OdemeYontemi, DogrulamaHatasi
 │   ├── Varliklar.cs           Kategori, Hesap, Islem, ButceHedefi, TekrarlayanIslem, BirikimKumbarasi
@@ -116,7 +117,11 @@ KisiselFinansApp/KisiselFinansApp/
 │   ├── IFinansServisi.cs, FinansServisi.cs   CRUD işlemleri
 │   ├── RaporServisi.cs                       Aylık özet, bütçe durumu, CSV/JSON dışa aktarma
 │   └── YapayZeka/                            Sağlayıcılar ve bütçe analiz servisi
-└── UI/                        Yapay zeka penceresi, SVG ikonlar
+└── UI/
+    ├── Sayfalar/              SayfaTemeli (soyut) ve 8 sayfa: Genel Bakış, İşlemler, Hesaplar, Bütçe, Kumbaralar, Sabitler, Yapay Zeka, Veri & Yedek
+    ├── Bilesenler/            Tema paleti, özel çizimli kart/grafik/menü bileşenleri, web tarzı ızgara
+    ├── IslemDialogu.cs        İşlem ekleme/düzenleme penceresi
+    └── SvgIkonlar.cs          Kodla üretilen SVG ikonlar
 ```
 
 ### Nesne tabanlı programlama kavramları
@@ -125,9 +130,9 @@ KisiselFinansApp/KisiselFinansApp/
 |---|---|
 | Sınıflar ve nesneler | `Models/Varliklar.cs` içindeki altı varlık sınıfı |
 | Kapsülleme | Hesaplanan salt-okunur özellikler (`Islem.BakiyeEtkisi`, `BirikimKumbarasi.TamamlanmaOrani`), `private readonly` alanlar, `BirikimKumbarasi.ParaEkle` ile kontrollü durum değişikliği |
-| Kalıtım | Tüm varlıklar `TemelVarlik`'ten; `OllamaSaglayici` ve `GeminiSaglayici` `HttpYapayZekaSaglayici`'dan türer |
-| Soyut sınıf | `TemelVarlik`, `HttpYapayZekaSaglayici` |
-| Çok biçimlilik | Her varlık `DogrulamaKurallariniUygula`'yı kendi kurallarıyla ezer; `FinansDbContext.SaveChanges` hepsini `TemelVarlik` olarak doğrular. Sağlayıcılar `IstekOlustur` / `YanittanMetniAl`'ı farklı uygular (Template Method) |
+| Kalıtım | Tüm varlıklar `TemelVarlik`'ten; `OllamaSaglayici` ve `GeminiSaglayici` `HttpYapayZekaSaglayici`'dan; tüm sayfalar `SayfaTemeli`'nden; özel bileşenler `CizimKontrolu`'ndan türer |
+| Soyut sınıf | `TemelVarlik`, `HttpYapayZekaSaglayici`, `SayfaTemeli`, `CizimKontrolu` |
+| Çok biçimlilik | Her varlık `DogrulamaKurallariniUygula`'yı kendi kurallarıyla ezer; `FinansDbContext.SaveChanges` hepsini `TemelVarlik` olarak doğrular. Sağlayıcılar `IstekOlustur` / `YanittanMetniAl`'ı farklı uygular (Template Method). Ana form sayfaları yalnızca `SayfaTemeli` olarak tanır; her sayfa `Yenile()` ve `Baslik`'ı kendine göre uygular; bileşenler `Ciz()`'i ezer |
 | Arayüzler (interface) | `IFinansServisi`, `IRaporServisi`, `IButceAnalizServisi`, `IYapayZekaSaglayici`, `IDepo<T>` |
 | Generic yapılar | `IDepo<T>` / `Depo<T> where T : TemelVarlik` |
 | Koleksiyonlar | `List<T>`, `Dictionary<K,V>`, `HashSet<T>`, `IReadOnlyList<T>`, LINQ |

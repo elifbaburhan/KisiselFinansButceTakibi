@@ -4,6 +4,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- Özel çizim kontrolleri yalnızca kodla oluşturulur; tasarımcı serileştirmesi gerekmez. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
