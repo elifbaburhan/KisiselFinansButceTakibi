@@ -9,7 +9,7 @@ using KisiselFinansApp.UI.Bilesenler;
 
 namespace KisiselFinansApp.UI.Sayfalar
 {
-    /// <summary>Banka kartı görünümlü hesaplar ve seçili hesabın tüm hareketleri.</summary>
+    /// <summary>Ana sayfa: üstte harcama girişi, altında kartlarda kalan ve seçili kartın harcamaları.</summary>
     public sealed class HesaplarSayfasi : SayfaTemeli
     {
         private static readonly (Color, Color)[] KartRenkleri =
@@ -23,76 +23,129 @@ namespace KisiselFinansApp.UI.Sayfalar
         };
 
         private readonly FlowLayoutPanel _kartlar;
+        private readonly HizliIslemKarti _hizli;
+        private readonly HalkaGrafik _halka = new() { OrtaBaslik = "Harcanan" };
+        private readonly Kart _kartDagilim = new("Nereye Harcandı");
         private readonly Kart _kartHareket = new("Hesap Hareketleri");
         private readonly GridControl _izgara;
-        private readonly GridView _gorunum;
+        private CuzdanOzeti _ozet = new();
         private int? _seciliHesap;
 
         public HesaplarSayfasi(UygulamaBaglami baglam) : base(baglam)
         {
-            _kartlar = Tema.ZeminUygula(new FlowLayoutPanel { Dock = DockStyle.Top, Height = Tema.S(172), WrapContents = false, AutoScroll = true });
+            _hizli = new HizliIslemKarti(baglam);
+            _hizli.HesapSecildi += (_, id) => HesapSec(id);
+            _kartlar = Tema.ZeminUygula(new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false, AutoScroll = true });
 
-            (_izgara, _gorunum) = WebIzgara.Olustur();
-            WebIzgara.TarihKolonu(_gorunum);
-            var tur = WebIzgara.Kolon(_gorunum, "Tur", "Tür", 70);
-            WebIzgara.HapKolonu(_gorunum, tur, v => Equals(v, IslemTuru.Gelir) ? Tema.Gelir : Tema.Gider);
-            WebIzgara.NoktaliKolon(_gorunum, WebIzgara.Kolon(_gorunum, "Kategori", "Kategori", 140));
-            WebIzgara.OdemeKolonu(_gorunum, WebIzgara.Kolon(_gorunum, "OdemeYontemi", "Ödeme", 95));
-            WebIzgara.Kolon(_gorunum, "Aciklama", "Açıklama", 200);
-            WebIzgara.IsaretliTutar(_gorunum, WebIzgara.ParaKolonu(_gorunum, "Tutar", "Tutar", 120));
-            _gorunum.Columns["Tarih"].SortOrder = DevExpress.Data.ColumnSortOrder.Descending;
-            _gorunum.DoubleClick += (_, _) =>
+            GridView gorunum;
+            (_izgara, gorunum) = WebIzgara.Olustur();
+            // Satırlar işlem sırasıyla gelir; "kalan" sütunu ancak bu sırada anlamlıdır.
+            gorunum.OptionsCustomization.AllowSort = false;
+            WebIzgara.TarihKolonu(gorunum).Width = 125;
+            WebIzgara.NoktaliKolon(gorunum, WebIzgara.Kolon(gorunum, nameof(HareketSatiri.Kategori), "Nereye", 140));
+            WebIzgara.Kolon(gorunum, nameof(HareketSatiri.Aciklama), "Açıklama", 200);
+            WebIzgara.IsaretliTutar(gorunum, WebIzgara.ParaKolonu(gorunum, nameof(HareketSatiri.Tutar), "Tutar", 120));
+            WebIzgara.ParaKolonu(gorunum, nameof(HareketSatiri.Kalan), "Kalan", 120);
+            gorunum.DoubleClick += (_, _) =>
             {
-                if (_gorunum.GetFocusedRow() is IslemSatiri s) Baglam.IslemPenceresiAc(s.Id);
+                if (gorunum.GetFocusedRow() is HareketSatiri s) Baglam.IslemPenceresiAc(s.Id);
             };
 
+            _kartDagilim.Controls.Add(_halka);
             _kartHareket.Controls.Add(_izgara);
-            Govde.Controls.Add(_kartHareket);
-            Govde.Controls.Add(_kartlar);
+
+            var alt = Izgara(2, 1);
+            alt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
+            alt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+            alt.Controls.Add(_kartHareket, 0, 0);
+            alt.Controls.Add(_kartDagilim, 1, 0);
+
+            // Ekleme kutusu kaydırılan şeridin dışında durur; kart sayısı artsa da hep görünür.
+            var ekle = new IslemKutusu("Kart ekle", "Banka, kart ve bakiye gir",
+                Tema.Vurgu1, Tema.Vurgu2, SvgIkonlar.BeyazArti) { Width = Tema.S(160), Margin = new Padding(Tema.S(8)) };
+            ekle.Click += (_, _) => PencereAc(null);
+            var ust = Izgara(2, 1);
+            ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            ust.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Tema.S(176)));
+            ust.Controls.Add(_kartlar, 0, 0);
+            ust.Controls.Add(ekle, 1, 0);
+
+            var kok = Izgara(1, 3);
+            kok.MinimumSize = new Size(Tema.S(900), Tema.S(680));
+            kok.RowStyles.Add(new RowStyle(SizeType.Absolute, HizliIslemKarti.ToplamYukseklik));
+            kok.RowStyles.Add(new RowStyle(SizeType.Absolute, Tema.S(212)));
+            kok.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            kok.Controls.Add(_hizli, 0, 0);
+            kok.Controls.Add(ust, 0, 1);
+            kok.Controls.Add(alt, 0, 2);
+            Govde.Controls.Add(kok);
         }
 
-        public override string Baslik => "Hesaplar";
-        public override string AltBaslik => "Cüzdanların, kartların ve birikim hesapların";
+        public override string Baslik => "Ana Sayfa";
+        public override string AltBaslik => $"{Baglam.DonemAdi} — harcamanı yaz, kartlarında ne kaldığını gör";
+
+        public override bool HizliGirisVar => true;
 
         public override void Yenile()
         {
-            var hesaplar = Baglam.Finans.HesaplariGetir();
+            _ozet = Baglam.Rapor.CuzdanOzetiHazirla(Baglam.Ay, Baglam.Yil);
             _kartlar.SuspendLayout();
             foreach (Control c in _kartlar.Controls.Cast<Control>().ToList()) c.Dispose();
             _kartlar.Controls.Clear();
 
-            for (int i = 0; i < hesaplar.Count; i++)
+            for (int i = 0; i < _ozet.Kartlar.Count; i++)
             {
-                var h = hesaplar[i];
+                var durum = _ozet.Kartlar[i];
+                int id = durum.Hesap.Id;
                 var (r1, r2) = KartRenkleri[i % KartRenkleri.Length];
-                var kart = new HesapKarti(h.Id, h.Hesap, h.Bakiye, h.AcilisBakiyesi, r1, r2);
-                kart.Click += (_, _) => HesapSec(h.Id);
+                var kart = new HesapKarti(durum, r1, r2);
+                kart.Click += (_, _) => HesapSec(id);
+                kart.DuzenleTiklandi += (_, _) => PencereAc(id);
                 _kartlar.Controls.Add(kart);
             }
             _kartlar.ResumeLayout();
 
-            if (!_seciliHesap.HasValue || hesaplar.All(h => h.Id != _seciliHesap)) _seciliHesap = hesaplar.FirstOrDefault()?.Id;
+            _hizli.Doldur();
+            if (_ozet.Kartlar.All(k => k.Hesap.Id != _seciliHesap))
+                _seciliHesap = _ozet.Kartlar.OrderByDescending(k => k.Gider).FirstOrDefault()?.Hesap.Id;
             HesapSec(_seciliHesap);
+        }
+
+        private void PencereAc(int? hesapId)
+        {
+            // Kart, kendi tıklama olayı içinde yok edilmesin diye pencere olay bittikten sonra açılır.
+            BeginInvoke(() =>
+            {
+                using var dlg = new HesapDialogu(Baglam, hesapId);
+                if (dlg.ShowDialog(Baglam.AnaForm) == DialogResult.OK) Baglam.VeriDegistiBildir();
+            });
         }
 
         private void HesapSec(int? id)
         {
             _seciliHesap = id;
             foreach (var k in _kartlar.Controls.OfType<HesapKarti>()) k.Secili = k.HesapId == id;
-            if (id is not int hesapId)
+            if (id is int secili) _hizli.HesapSec(secili);
+
+            var durum = _ozet.Kartlar.FirstOrDefault(k => k.Hesap.Id == id);
+            if (durum == null)
             {
                 _izgara.DataSource = null;
+                _halka.Dilimler = System.Array.Empty<GrafikDilimi>();
                 return;
             }
 
+            _halka.BosMetin = $"{durum.Hesap.TamAd} ile bu dönemde harcama yok";
+            _halka.Dilimler = durum.Harcamalar
+                .Select(h => new GrafikDilimi(h.Kategori, h.Tutar, Tema.AdaGoreRenk(h.Kategori))).ToList();
+            _kartDagilim.SagBilgi = durum.Hesap.TamAd;
+            _kartDagilim.Invalidate();
+
             Baglam.Guvenli(() =>
             {
-                var hareketler = Baglam.Finans.IslemleriGetir(hesapId: hesapId);
-                var kart = _kartlar.Controls.OfType<HesapKarti>().First(k => k.HesapId == hesapId);
-                decimal gelir = hareketler.Where(x => x.Tur == IslemTuru.Gelir).Sum(x => x.Tutar);
-                decimal gider = hareketler.Where(x => x.Tur == IslemTuru.Gider).Sum(x => x.Tutar);
-                _kartHareket.Baslik = $"{kart.Ad} — tüm hareketler";
-                _kartHareket.SagBilgi = $"{hareketler.Count} işlem  •  Giriş {gelir:N0} ₺  •  Çıkış {gider:N0} ₺";
+                var hareketler = Baglam.Rapor.HesapHareketleriGetir(durum.Hesap.Id, Baglam.DonemSonu);
+                _kartHareket.Baslik = $"{durum.Hesap.TamAd} — hareketler";
+                _kartHareket.SagBilgi = $"{hareketler.Count} işlem  •  Düzenlemek için çift tıkla";
                 _kartHareket.Invalidate();
                 _izgara.DataSource = hareketler;
             });

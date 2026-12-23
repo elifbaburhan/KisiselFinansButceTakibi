@@ -79,7 +79,7 @@ namespace KisiselFinansApp.UI.Sayfalar
             Govde.Controls.Add(kok);
         }
 
-        public override string Baslik => "Genel Bakış";
+        public override string Baslik => "Aylık Özet";
         public override string AltBaslik => $"{Baglam.DonemAdi} dönemi finansal özetin";
 
         public override void Yenile()

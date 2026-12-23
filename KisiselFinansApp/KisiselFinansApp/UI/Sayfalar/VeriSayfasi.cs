@@ -17,7 +17,7 @@ namespace KisiselFinansApp.UI.Sayfalar
 
         public VeriSayfasi(UygulamaBaglami baglam) : base(baglam)
         {
-            var kutular = Tema.ZeminUygula(new FlowLayoutPanel { Dock = DockStyle.Top, Height = Tema.S(200), AutoScroll = true });
+            var kutular = Tema.ZeminUygula(new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink });
 
             Kutu(kutular, "Excel'e Aktar", "Seçili dönemin işlemlerini biçimli bir .xlsx dosyasına kaydeder.",
                 "#059669", "#34D399", SvgIkonlar.BeyazTablo, () => ExcelIstendi?.Invoke(this, EventArgs.Empty));
@@ -27,6 +27,8 @@ namespace KisiselFinansApp.UI.Sayfalar
                 "#7C3AED", "#C084FC", SvgIkonlar.MenuVeri, JsonAktar);
             Kutu(kutular, "Yedekten Geri Yükle", "Daha önce alınmış JSON yedeğindeki işlemleri veritabanına ekler.",
                 "#E11D48", "#FB923C", SvgIkonlar.BeyazYukle, JsonIceAktar);
+            Kutu(kutular, "Şifre Değiştir", "Uygulamaya girerken sorulan şifreyi yeniler.",
+                "#4F46E5", "#EC4899", SvgIkonlar.BeyazKilit, SifreDegistir);
 
             _lblBilgi = Etiket(string.Empty, 10f, ikincil: false);
             _lblBilgi.Dock = DockStyle.Fill;
@@ -64,6 +66,13 @@ namespace KisiselFinansApp.UI.Sayfalar
             var k = new IslemKutusu(baslik, aciklama, Tema.Renk(r1), Tema.Renk(r2), ikon);
             k.Click += (_, _) => eylem();
             hedef.Controls.Add(k);
+        }
+
+        private void SifreDegistir()
+        {
+            using var dlg = new SifreDialogu(Baglam);
+            if (dlg.ShowDialog(Baglam.AnaForm) == DialogResult.OK)
+                Baglam.Bildir("Şifre değiştirildi", "Bir sonraki girişte yeni şifreni kullan.");
         }
 
         private void CsvAktar()

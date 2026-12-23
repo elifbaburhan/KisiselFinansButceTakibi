@@ -17,9 +17,10 @@ namespace KisiselFinansApp.UI.Sayfalar
         private readonly GridControl _izgara;
         private readonly GridView _gorunum;
         private readonly TextEdit _txtAra = new();
-        private readonly SekmeSecici _filtre = new(new[] { "Tümü", "Gelir", "Gider" }, new[] { Tema.Bilgi, Tema.Gelir, Tema.Gider });
+        private readonly SekmeSecici _filtre = new(new[] { "Tümü", "Gider", "Gelir" }, new[] { Tema.Bilgi, Tema.Gider, Tema.Gelir });
         private readonly LabelControl _lblOzet;
         private readonly Kart _kart = new("İşlem Geçmişi");
+        private readonly HizliIslemKarti _hizli;
         private List<IslemSatiri> _liste = new();
 
         public IslemlerSayfasi(UygulamaBaglami baglam) : base(baglam)
@@ -54,6 +55,8 @@ namespace KisiselFinansApp.UI.Sayfalar
                 if (e.HitInfo.InRow) MenuGoster(e.Point);
             };
 
+            _hizli = new HizliIslemKarti(baglam) { Dock = DockStyle.Top, Height = HizliIslemKarti.ToplamYukseklik - Tema.S(16) };
+
             // Araç çubuğu
             _txtAra.Properties.NullValuePrompt = "Kategori, hesap veya açıklamada ara...";
             _txtAra.Properties.NullValuePromptShowForEmptyValue = true;
@@ -69,15 +72,11 @@ namespace KisiselFinansApp.UI.Sayfalar
                 OzetiGuncelle();
             };
 
-            var btnExcel = new RenkliButon("Excel", Tema.Renk("#059669"), Tema.Renk("#10B981"), SvgIkonlar.BeyazTablo) { Margin = new Padding(0, Tema.S(2), Tema.S(8), 0) };
-            btnExcel.Click += (_, _) => ExcelAktar();
             var btnYazdir = new RenkliButon("Yazdır", Tema.Renk("#0284C7"), Tema.Renk("#38BDF8"), SvgIkonlar.BeyazIndir) { Margin = new Padding(0, Tema.S(2), Tema.S(8), 0) };
             btnYazdir.Click += (_, _) => _izgara.ShowPrintPreview();
-            var btnSabit = new RenkliButon("Sabitleri Aktar", Tema.Renk("#7C3AED"), Tema.Renk("#A78BFA"), SvgIkonlar.BeyazTekrar) { Margin = new Padding(0, Tema.S(2), Tema.S(8), 0) };
-            btnSabit.Click += (_, _) => SabitleriAktar();
 
             var arac = Tema.ZeminUygula(new FlowLayoutPanel { Dock = DockStyle.Top, Height = Tema.S(52), WrapContents = false, Padding = new Padding(Tema.S(8), Tema.S(4), 0, 0) });
-            arac.Controls.AddRange(new Control[] { _txtAra, _filtre, btnExcel, btnYazdir, btnSabit });
+            arac.Controls.AddRange(new Control[] { _txtAra, _filtre, btnYazdir });
 
             _lblOzet = Etiket(string.Empty, 9.5f);
             _lblOzet.Padding = new Padding(Tema.S(10), 0, 0, Tema.S(6));
@@ -87,13 +86,17 @@ namespace KisiselFinansApp.UI.Sayfalar
             Govde.Controls.Add(_kart);
             Govde.Controls.Add(_lblOzet);
             Govde.Controls.Add(arac);
+            Govde.Controls.Add(_hizli);
         }
 
-        public override string Baslik => "İşlemler";
-        public override string AltBaslik => $"{Baglam.DonemAdi} dönemindeki tüm gelir ve giderler";
+        public override string Baslik => "Harcamalarım";
+        public override string AltBaslik => $"{Baglam.DonemAdi} — tüm harcamaların ve gelirlerin";
+
+        public override bool HizliGirisVar => true;
 
         public override void Yenile()
         {
+            _hizli.Doldur();
             int? odak = (_gorunum.GetFocusedRow() as IslemSatiri)?.Id;
             _liste = Baglam.Finans.IslemleriGetir(Baglam.DonemBasi, Baglam.DonemSonu);
             _izgara.DataSource = _liste;
@@ -139,16 +142,6 @@ namespace KisiselFinansApp.UI.Sayfalar
             menu.Items.Add("Düzenle", null, (_, _) => SeciliyiDuzenle());
             menu.Items.Add("Sil", null, (_, _) => SeciliyiSil());
             menu.Show(_izgara, nokta);
-        }
-
-        private void SabitleriAktar()
-        {
-            int adet = 0;
-            if (!Baglam.Guvenli(() => adet = Baglam.Finans.TekrarlayanlariOlustur(Baglam.Ay, Baglam.Yil))) return;
-            if (adet > 0) Baglam.VeriDegistiBildir();
-            Baglam.Bildir("Sabit işlemler", adet == 0
-                ? $"{Baglam.DonemAdi} için aktarılacak yeni sabit işlem yok."
-                : $"{adet} sabit işlem {Baglam.DonemAdi} dönemine aktarıldı.", adet == 0 ? BildirimTuru.Bilgi : BildirimTuru.Basari);
         }
 
         /// <summary>Görünen (filtrelenmiş) kayıtları Excel dosyasına yazar.</summary>

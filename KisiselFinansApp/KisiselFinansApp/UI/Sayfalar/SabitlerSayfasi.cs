@@ -156,14 +156,23 @@ namespace KisiselFinansApp.UI.Sayfalar
         public static LookUpEdit HesapSecici()
         {
             var c = new LookUpEdit();
-            c.Properties.DisplayMember = nameof(HesapOzeti.Hesap);
+            c.Properties.DisplayMember = nameof(HesapOzeti.TamAd);
             c.Properties.ValueMember = nameof(HesapOzeti.Id);
-            c.Properties.Columns.Add(new LookUpColumnInfo(nameof(HesapOzeti.Hesap), "Hesap"));
+            c.Properties.Columns.Add(new LookUpColumnInfo(nameof(HesapOzeti.TamAd), "Hesap"));
             c.Properties.Columns.Add(new LookUpColumnInfo(nameof(HesapOzeti.Bakiye), "Bakiye") { FormatType = DevExpress.Utils.FormatType.Numeric, FormatString = "N2" });
             c.Properties.ShowHeader = false;
             c.Properties.NullText = "Hesap seçin";
             Yazi(c);
             return c;
+        }
+
+        public static TextEdit SifreKutusu()
+        {
+            var t = new TextEdit();
+            t.Properties.UseSystemPasswordChar = true;
+            t.Properties.MaxLength = 128;
+            Yazi(t);
+            return t;
         }
 
         public static ImageComboBoxEdit OdemeSecici()

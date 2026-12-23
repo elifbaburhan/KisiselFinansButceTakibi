@@ -3,12 +3,17 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 using DevExpress.Utils.Svg;
 
 namespace KisiselFinansApp.UI.Bilesenler
 {
-    public sealed record MenuOgesi(string Anahtar, string Ad, SvgImage Ikon, Color Renk1, Color Renk2);
+    public sealed record MenuOgesi(string Anahtar, string Ad, SvgImage Ikon, Color Renk1, Color Renk2)
+    {
+        /// <summary>Doluysa öğenin üstünde yeni bir menü grubu başlığı gösterilir.</summary>
+        public string? GrupBasligi { get; init; }
+    }
 
     /// <summary>Gradyan zeminli, ikonlu sol kenar menüsü (web panolarındaki "sidebar").</summary>
     public sealed class KenarMenu : CizimKontrolu
@@ -28,6 +33,7 @@ namespace KisiselFinansApp.UI.Bilesenler
 
         private float UstBosluk => Tema.S(104);
         private float SatirYuksekligi => Tema.S(46);
+        private float GrupBoslugu => Tema.S(32);
 
         public void Ekle(MenuOgesi oge) { _ogeler.Add(oge); Invalidate(); }
 
@@ -43,7 +49,8 @@ namespace KisiselFinansApp.UI.Bilesenler
         }
 
         private RectangleF SatirAlani(int i) =>
-            new(Tema.S(14), UstBosluk + i * (SatirYuksekligi + Tema.S(4)), Width - Tema.S(28), SatirYuksekligi);
+            new(Tema.S(14), UstBosluk + i * (SatirYuksekligi + Tema.S(4))
+                + _ogeler.Take(i + 1).Skip(1).Count(o => o.GrupBasligi != null) * GrupBoslugu, Width - Tema.S(28), SatirYuksekligi);
 
         private int SatirBul(Point p)
         {
@@ -77,7 +84,6 @@ namespace KisiselFinansApp.UI.Bilesenler
                 MetinYaz(g, "Kişisel finans paneli", alt, Tema.MenuMetin, new RectangleF(logo.Right + Tema.S(12), logo.Y + Tema.S(22), Tema.S(150), Tema.S(20)));
 
             using var etiket = Tema.Yazi(8f, FontStyle.Bold);
-            MetinYaz(g, "MENÜ", etiket, Color.FromArgb(150, Tema.MenuMetin), new RectangleF(Tema.S(26), UstBosluk - Tema.S(26), Tema.S(100), Tema.S(20)));
 
             using var yazi = Tema.Yazi(10.5f);
             using var seciliYazi = Tema.KalinYazi(10.5f);
@@ -86,6 +92,8 @@ namespace KisiselFinansApp.UI.Bilesenler
                 var oge = _ogeler[i];
                 var r = SatirAlani(i);
                 bool secili = i == _secili;
+                if (oge.GrupBasligi != null)
+                    MetinYaz(g, oge.GrupBasligi, etiket, Color.FromArgb(190, Tema.MenuMetin), new RectangleF(Tema.S(26), r.Y - Tema.S(25), Tema.S(180), Tema.S(20)));
                 if (secili || i == _uzerinde)
                 {
                     using var yol = Tema.YuvarlakDikdortgen(r, Tema.S(12));
@@ -120,7 +128,7 @@ namespace KisiselFinansApp.UI.Bilesenler
 
             // Alt bilgi kartı
             var bilgi = new RectangleF(Tema.S(16), Height - Tema.S(92), Width - Tema.S(32), Tema.S(72));
-            if (bilgi.Y > UstBosluk + _ogeler.Count * (SatirYuksekligi + Tema.S(4)) + Tema.S(10))
+            if (_ogeler.Count > 0 && bilgi.Y > SatirAlani(_ogeler.Count - 1).Bottom + Tema.S(10))
             {
                 using var bilgiYol = Tema.YuvarlakDikdortgen(bilgi, Tema.S(14));
                 using var bilgiFirca = new LinearGradientBrush(bilgi, Color.FromArgb(70, Tema.Vurgu2), Color.FromArgb(70, Tema.Vurgu1), 0f);

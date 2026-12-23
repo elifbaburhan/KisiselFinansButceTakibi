@@ -145,7 +145,7 @@ namespace KisiselFinansApp.UI.Bilesenler
             MetinYaz(g, metin, yazi, Tema.IkincilMetin, new RectangleF(x + Tema.S(17), y, Tema.S(60), Tema.S(22)));
         }
 
-        private static decimal GuzelAdim(decimal hamAdim)
+        internal static decimal GuzelAdim(decimal hamAdim)
         {
             if (hamAdim <= 0) return 1;
             double us = Math.Pow(10, Math.Floor(Math.Log10((double)hamAdim)));

@@ -19,11 +19,12 @@ namespace KisiselFinansApp.UI.Sayfalar
     {
         private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
-        public UygulamaBaglami(IFinansServisi finans, IRaporServisi rapor, IButceAnalizServisi analiz, Form anaForm)
+        public UygulamaBaglami(IFinansServisi finans, IRaporServisi rapor, IButceAnalizServisi analiz, IKimlikServisi kimlik, Form anaForm)
         {
             Finans = finans ?? throw new ArgumentNullException(nameof(finans));
             Rapor = rapor ?? throw new ArgumentNullException(nameof(rapor));
             Analiz = analiz ?? throw new ArgumentNullException(nameof(analiz));
+            Kimlik = kimlik ?? throw new ArgumentNullException(nameof(kimlik));
             AnaForm = anaForm;
             Ay = DateTime.Today.Month;
             Yil = DateTime.Today.Year;
@@ -32,6 +33,7 @@ namespace KisiselFinansApp.UI.Sayfalar
         public IFinansServisi Finans { get; }
         public IRaporServisi Rapor { get; }
         public IButceAnalizServisi Analiz { get; }
+        public IKimlikServisi Kimlik { get; }
         public Form AnaForm { get; }
 
         public int Ay { get; private set; }
@@ -109,6 +111,9 @@ namespace KisiselFinansApp.UI.Sayfalar
 
         public abstract string Baslik { get; }
         public abstract string AltBaslik { get; }
+
+        /// <summary>Sayfada tek satırlık harcama girişi varsa üst çubuktaki düğme yalnızca taksitli giriş için sunulur.</summary>
+        public virtual bool HizliGirisVar => false;
 
         /// <summary>Veriler değişti ama sayfa görünür değilse, gösterildiğinde yenilenmesi için işaretlenir.</summary>
         public bool YenilenmeliMi { get; set; } = true;

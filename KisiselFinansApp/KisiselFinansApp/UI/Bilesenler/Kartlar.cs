@@ -4,6 +4,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using DevExpress.Utils.Svg;
+using KisiselFinansApp.Models;
+using KisiselFinansApp.Models.Raporlar;
 
 namespace KisiselFinansApp.UI.Bilesenler
 {
@@ -215,40 +217,48 @@ namespace KisiselFinansApp.UI.Bilesenler
         }
     }
 
-    /// <summary>Banka kartı görünümlü hesap kartı.</summary>
+    /// <summary>Banka kartı görünümlü hesap kartı: banka, kalan tutar ve dönemde harcanan.</summary>
     public sealed class HesapKarti : CizimKontrolu
     {
+        private readonly KartDurumu _durum;
         private bool _secili;
         private bool _uzerinde;
 
-        public HesapKarti(int hesapId, string ad, decimal bakiye, decimal acilis, Color renk1, Color renk2)
+        public event EventHandler? DuzenleTiklandi;
+
+        public HesapKarti(KartDurumu durum, Color renk1, Color renk2)
         {
-            HesapId = hesapId;
-            Ad = ad;
-            Bakiye = bakiye;
-            Acilis = acilis;
+            _durum = durum;
             Renk1 = renk1;
             Renk2 = renk2;
-            Size = new Size(Tema.S(240), Tema.S(150));
+            Size = new Size(Tema.S(240), Tema.S(174));
             Margin = new Padding(Tema.S(8));
             Cursor = Cursors.Hand;
         }
 
-        public int HesapId { get; }
-        public string Ad { get; }
-        public decimal Bakiye { get; }
-        public decimal Acilis { get; }
+        public int HesapId => _durum.Hesap.Id;
         public Color Renk1 { get; }
         public Color Renk2 { get; }
 
         public bool Secili { get => _secili; set { _secili = value; Invalidate(); } }
 
+        public static string TipAdi(HesapTipi tip) => tip switch
+        {
+            HesapTipi.Nakit => "Nakit",
+            HesapTipi.BankaKarti => "Banka kartı / vadesiz hesap",
+            HesapTipi.KrediKarti => "Kredi kartı",
+            HesapTipi.Birikim => "Birikim hesabı",
+            _ => tip.ToString()
+        };
+
+        private RectangleF Yuzey => new(Tema.S(3), Tema.S(3), Width - Tema.S(7), Height - Tema.S(8));
+        private RectangleF DuzenleAlani => new(Yuzey.Right - Tema.S(82), Yuzey.Y + Tema.S(14), Tema.S(68), Tema.S(26));
+
         protected override void Ciz(Graphics g)
         {
-            var r = new RectangleF(Tema.S(3), Tema.S(3), Width - Tema.S(7), Height - Tema.S(8));
-            if (_uzerinde && !_secili) r.Offset(0, -1);
+            var r = Yuzey;
             using (var golge = Tema.YuvarlakDikdortgen(new RectangleF(r.X + 2, r.Y + 4, r.Width - 4, r.Height), Tema.S(16)))
-            using (var gf = new SolidBrush(Color.FromArgb(_secili ? 90 : 40, Renk1)))
+            using (var gf = new SolidBrush(Color.FromArgb(_secili || _uzerinde ? 90 : 40, Renk1)))
                 g.FillPath(gf, golge);
             using var yol = Tema.YuvarlakDikdortgen(r, Tema.S(16));
             using (var firca = new LinearGradientBrush(r, Renk1, Renk2, 45f))
@@ -265,19 +275,48 @@ namespace KisiselFinansApp.UI.Bilesenler
 
             if (_secili)
                 using (var kalem = new Pen(Color.White, Tema.S(2.5f)))
-                    g.DrawPath(kalem, Tema.YuvarlakDikdortgen(RectangleF.Inflate(r, -Tema.S(2), -Tema.S(2)), Tema.S(14)));
+                using (var cerceve = Tema.YuvarlakDikdortgen(RectangleF.Inflate(r, -Tema.S(3), -Tema.S(3)), Tema.S(13)))
+                    g.DrawPath(kalem, cerceve);
 
             float ic = Tema.S(18);
-            using var adYazi = Tema.KalinYazi(10.5f);
+            var soluk = Color.FromArgb(225, Color.White);
+            using var adYazi = Tema.KalinYazi(11f);
             using var kucuk = Tema.Yazi(8.5f);
-            using var bakiyeYazi = Tema.Yazi(18f, FontStyle.Bold);
-            MetinYaz(g, Ad, adYazi, Color.White, new RectangleF(r.X + ic, r.Y + ic - 2, r.Width - ic * 2, Tema.S(24)));
-            // Çip
-            using (var cip = new SolidBrush(Color.FromArgb(90, Color.White)))
-                g.FillPath(cip, Tema.YuvarlakDikdortgen(new RectangleF(r.Right - ic - Tema.S(34), r.Y + ic, Tema.S(34), Tema.S(24)), Tema.S(5)));
-            MetinYaz(g, "Güncel bakiye", kucuk, Color.FromArgb(220, Color.White), new RectangleF(r.X + ic, r.Y + Tema.S(58), r.Width, Tema.S(18)));
-            MetinYaz(g, $"{Bakiye:N2} ₺", bakiyeYazi, Color.White, new RectangleF(r.X + ic, r.Y + Tema.S(74), r.Width - ic * 2, Tema.S(34)));
-            MetinYaz(g, $"Açılış: {Acilis:N2} ₺", kucuk, Color.FromArgb(200, Color.White), new RectangleF(r.X + ic, r.Bottom - ic - Tema.S(12), r.Width - ic * 2, Tema.S(18)));
+            using var kalanYazi = Tema.Yazi(18f, FontStyle.Bold);
+            var h = _durum.Hesap;
+            bool bankali = h.Banka.Length > 0;
+            MetinYaz(g, bankali ? h.Banka : h.Hesap, adYazi, Color.White, new RectangleF(r.X + ic, r.Y + Tema.S(12), r.Width - Tema.S(108), Tema.S(22)));
+            MetinYaz(g, bankali ? h.Hesap : TipAdi(h.Tip), kucuk, soluk, new RectangleF(r.X + ic, r.Y + Tema.S(33), r.Width - Tema.S(108), Tema.S(18)));
+
+            using (var duzenle = Tema.YuvarlakDikdortgen(DuzenleAlani, Tema.S(8)))
+            using (var df = new SolidBrush(Color.FromArgb(60, Color.White)))
+                g.FillPath(df, duzenle);
+            MetinYaz(g, "Düzenle", kucuk, Color.White, DuzenleAlani, StringAlignment.Center);
+
+            bool borc = _durum.LimitEksik && _durum.Bakiye < 0;
+            string etiket = borc ? "Borç (limiti gir, kalanı gör)" : h.KartLimiti > 0 ? "Kalan limit" : "Kalan";
+            decimal tutar = borc ? -_durum.Bakiye : _durum.Kalan;
+            MetinYaz(g, etiket, kucuk, soluk, new RectangleF(r.X + ic, r.Y + Tema.S(60), r.Width - ic * 2, Tema.S(18)));
+            MetinYaz(g, $"{tutar:N2} ₺", kalanYazi, Color.White, new RectangleF(r.X + ic, r.Y + Tema.S(76), r.Width - ic * 2, Tema.S(36)));
+
+            // Harcanan payı gösteren ince çubuk
+            var iz = new RectangleF(r.X + ic, r.Bottom - Tema.S(46), r.Width - ic * 2, Tema.S(6));
+            using (var izYol = Tema.YuvarlakDikdortgen(iz, iz.Height / 2f))
+            using (var izFirca = new SolidBrush(Color.FromArgb(70, Color.White)))
+                g.FillPath(izFirca, izYol);
+            if (_durum.Gider > 0 && _durum.Toplam > 0)
+            {
+                float oran = (float)Math.Min(1m, _durum.Gider / _durum.Toplam);
+                using var dolu = Tema.YuvarlakDikdortgen(new RectangleF(iz.X, iz.Y, Math.Max(iz.Height, iz.Width * oran), iz.Height), iz.Height / 2f);
+                g.FillPath(Brushes.White, dolu);
+            }
+            MetinYaz(g, $"Bu ay harcanan: {_durum.Gider:N2} ₺", kucuk, Color.White, new RectangleF(r.X + ic, r.Bottom - Tema.S(36), r.Width - ic * 2, Tema.S(20)));
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (DuzenleAlani.Contains(e.Location)) DuzenleTiklandi?.Invoke(this, EventArgs.Empty);
         }
 
         protected override void OnMouseEnter(EventArgs e) { _uzerinde = true; Invalidate(); base.OnMouseEnter(e); }

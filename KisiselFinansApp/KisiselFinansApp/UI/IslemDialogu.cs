@@ -155,9 +155,8 @@ namespace KisiselFinansApp.UI
                 }
                 else
                 {
-                    // Son kullanılan hesap/kategori/ödeme yöntemi önerilir.
+                    // Harcama varsayılandır; son kullanılan hesap/kategori/ödeme yöntemi önerilir.
                     var son = _baglam.Finans.SonIslemiGetir();
-                    if (son != null) _tur.SeciliIndeks = son.Tur == IslemTuru.Gelir ? 1 : 0;
                     EditorFabrikasi.KategorileriDoldur(_cmbKategori, _baglam.Finans, SeciliTur, son?.KategoriId);
                     EditorFabrikasi.HesaplariDoldur(_cmbHesap, _baglam.Finans, son?.HesapId);
                     if (son != null) _cmbOdeme.EditValue = son.OdemeYontemi;

@@ -31,12 +31,13 @@ namespace KisiselFinansApp
         private readonly Dictionary<string, (SayfaTemeli Sayfa, NavigationPage Kap)> _sayfalar = new();
         private readonly DonemSecici _donem = new();
         private readonly IkonButon _btnTema = new(SvgIkonlar.GriAy);
+        private readonly RenkliButon _btnYeni = new("Harcama Ekle", Tema.Vurgu1, Tema.Vurgu2, SvgIkonlar.BeyazArti) { KartUzerinde = true, Margin = Padding.Empty };
         private SayfaTemeli? _aktif;
 
-        public Form1(IFinansServisi finansServisi, IRaporServisi raporServisi, IButceAnalizServisi analizServisi)
+        public Form1(IFinansServisi finansServisi, IRaporServisi raporServisi, IButceAnalizServisi analizServisi, IKimlikServisi kimlikServisi)
         {
             InitializeComponent();
-            _baglam = new UygulamaBaglami(finansServisi, raporServisi, analizServisi, this)
+            _baglam = new UygulamaBaglami(finansServisi, raporServisi, analizServisi, kimlikServisi, this)
             {
                 BildirimGosterici = BildirimGoster,
                 IslemPenceresiAcici = IslemPenceresiAc,
@@ -80,11 +81,10 @@ namespace KisiselFinansApp
             _btnTema.Margin = new Padding(0, 0, Tema.S(10), 0);
             _btnTema.Click += (_, _) => TemaDegistir();
 
-            var btnYeni = new RenkliButon("Yeni İşlem", Tema.Vurgu1, Tema.Vurgu2, SvgIkonlar.BeyazArti) { KartUzerinde = true, Margin = Padding.Empty };
-            btnYeni.Click += (_, _) => IslemPenceresiAc(null);
-            ipucu.SetToolTip(btnYeni, "Yeni gelir / gider ekle (Ctrl+N)");
+            _btnYeni.Click += (_, _) => IslemPenceresiAc(null);
+            ipucu.SetToolTip(_btnYeni, "Taksitli alışveriş dahil ayrıntılı giriş (Ctrl+N)");
 
-            _ust.Sag.Controls.AddRange(new Control[] { _donem, _btnTema, btnYeni });
+            _ust.Sag.Controls.AddRange(new Control[] { _donem, _btnTema, _btnYeni });
 
             var sagAlan = Tema.ZeminUygula(new Panel { Dock = DockStyle.Fill });
             sagAlan.Controls.Add(_cerceve);
@@ -100,10 +100,11 @@ namespace KisiselFinansApp
             var veri = new VeriSayfasi(_baglam);
             veri.ExcelIstendi += (_, _) => islemler.ExcelAktar();
 
-            SayfaEkle(new MenuOgesi("genel", "Genel Bakış", SvgIkonlar.MenuPano, Tema.Renk("#6366F1"), Tema.Renk("#A855F7")), new GenelBakisSayfasi(_baglam));
-            SayfaEkle(new MenuOgesi("islemler", "İşlemler", SvgIkonlar.MenuIslemler, Tema.Renk("#EC4899"), Tema.Renk("#F97316")), islemler);
-            SayfaEkle(new MenuOgesi("hesaplar", "Hesaplar", SvgIkonlar.MenuHesaplar, Tema.Renk("#0EA5E9"), Tema.Renk("#6366F1")), new HesaplarSayfasi(_baglam));
+            SayfaEkle(new MenuOgesi("hesaplar", "Ana Sayfa", SvgIkonlar.MenuPano, Tema.Renk("#0EA5E9"), Tema.Renk("#6366F1")) { GrupBasligi = "SIK KULLANILAN" }, new HesaplarSayfasi(_baglam));
+            SayfaEkle(new MenuOgesi("islemler", "Harcamalarım", SvgIkonlar.MenuIslemler, Tema.Renk("#EC4899"), Tema.Renk("#F97316")), islemler);
+            SayfaEkle(new MenuOgesi("cuzdan", "Cüzdanım", SvgIkonlar.MenuCuzdan, Tema.Renk("#10B981"), Tema.Renk("#0EA5E9")), new CuzdanSayfasi(_baglam));
             SayfaEkle(new MenuOgesi("butce", "Bütçe", SvgIkonlar.MenuButce, Tema.Renk("#10B981"), Tema.Renk("#14B8A6")), new ButceSayfasi(_baglam));
+            SayfaEkle(new MenuOgesi("genel", "Aylık Özet", SvgIkonlar.MenuTablo, Tema.Renk("#6366F1"), Tema.Renk("#A855F7")) { GrupBasligi = "DİĞER" }, new GenelBakisSayfasi(_baglam));
             SayfaEkle(new MenuOgesi("kumbara", "Kumbaralar", SvgIkonlar.MenuKumbara, Tema.Renk("#F59E0B"), Tema.Renk("#F472B6")), new KumbaralarSayfasi(_baglam));
             SayfaEkle(new MenuOgesi("sabitler", "Sabit İşlemler", SvgIkonlar.MenuSabit, Tema.Renk("#8B5CF6"), Tema.Renk("#EC4899")), new SabitlerSayfasi(_baglam));
             SayfaEkle(new MenuOgesi("asistan", "Yapay Zeka", SvgIkonlar.MenuAsistan, Tema.Renk("#A855F7"), Tema.Renk("#EC4899")), new AsistanSayfasi(_baglam));
@@ -124,13 +125,15 @@ namespace KisiselFinansApp
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            _menu.Sec("genel");
+            _menu.Sec("hesaplar");
         }
 
         private void SayfaGoster(string anahtar)
         {
             if (!_sayfalar.TryGetValue(anahtar, out var s)) return;
             _aktif = s.Sayfa;
+            _btnYeni.Text = s.Sayfa.HizliGirisVar ? "Taksitli Ekle" : "Harcama Ekle";
+            _btnYeni.Invalidate();
             _cerceve.SelectedPage = s.Kap;
             _ust.Ayarla(s.Sayfa.Baslik, s.Sayfa.AltBaslik);
             s.Sayfa.Gosterildi();
@@ -167,7 +170,7 @@ namespace KisiselFinansApp
         private void TemaDegistir()
         {
             bool karanlik = !Tema.Karanlik;
-            UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI, karanlik ? "Darkness" : "Freshness");
+            UserLookAndFeel.Default.SetSkinStyle(karanlik ? SkinSvgPalette.WXI.Darkness : SkinSvgPalette.WXI.Default);
             Tema.KaranlikAyarla(karanlik);
             _btnTema.Ikon = karanlik ? SvgIkonlar.SariGunes : SvgIkonlar.GriAy;
             _btnTema.Invalidate();

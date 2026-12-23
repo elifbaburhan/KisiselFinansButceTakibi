@@ -98,6 +98,9 @@ namespace KisiselFinansApp.UI
         public static SvgImage MenuPano => Dolgu(YolPano);
         public static SvgImage MenuIslemler => Dolgu(YolIslemler);
         public static SvgImage MenuHesaplar => Dolgu(YolKart, tekCift: true);
+        public static SvgImage MenuTablo => Dolgu(YolTablo, tekCift: true);
+        public static SvgImage MenuCuzdan => Dolgu("M4 6h20v4h4v17H4zM6.5 10v14.5h19v-5H18v-5h7.5V10zM20 16h2.5v2H20z", tekCift: true);
+        public static SvgImage BeyazKilit => Dolgu("M9 13V10a7 7 0 0 1 14 0v3h3v16H6V13zM12 13h8v-3a4 4 0 0 0-8 0zM14.5 18v6h3v-6z", tekCift: true);
         public static SvgImage MenuButce => Dolgu(YolPasta);
         public static SvgImage MenuKumbara => Dolgu(YolPara);
         public static SvgImage MenuSabit => Dolgu(YolTekrar);
