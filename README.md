@@ -7,7 +7,10 @@ Nesne Tabanlı Programlama dersi dönem projesi olarak C#, DevExpress WinForms v
 
 - **İşlem yönetimi (CRUD):** Gelir/gider ekleme, listeleme, güncelleme ve silme; hesap, kategori, ödeme yöntemi, tarih, açıklama ve taksit bilgisi
 - **Aylık özet:** Toplam gelir, gider, net bakiye, tasarruf oranı ve önümüzdeki 3 ayın taksit yükü
-- **Hesaplar:** Her hesabın güncel bakiyesi (açılış bakiyesi + işlemler) ve hesap hareketleri
+- **Şifreli giriş:** İlk açılışta şifre oluşturulur, sonraki açılışlarda sorulur; "Veri & Yedek" sayfasından değiştirilebilir
+- **Hızlı giriş:** Ana sayfanın ve Harcamalarım sayfasının üstünde, pencere açmadan tek satırda harcama/gelir kaydı
+- **Ana Sayfa:** Hangi bankanın hangi kartında ne kadar kaldığı, her karttan nereye harcandığı ve her işlemden sonra kalan tutar; kart/hesap ekleme, düzenleme, silme
+- **Cüzdanım:** Toplam para, harcanan ve kalan; nereye ve hangi karttan harcandığı, paranın gün gün seyri
 - **Bütçe limitleri:** Gider kategorilerine aylık limit; %75 ve %90 eşiklerinde renkli uyarı
 - **Sabit (tekrarlayan) işlemler:** Maaş, kira gibi kalemleri tek tıkla seçili aya aktarma (aynı ay için iki kez oluşturulmaz)
 - **Birikim kumbaraları:** Hedef tutar ve ilerleme çubuğu
@@ -107,7 +110,7 @@ KisiselFinansApp/KisiselFinansApp/
 ├── Form1.cs                   Uygulama kabuğu: sol menü, üst çubuk, sayfa çerçevesi, bildirimler
 ├── Models/
 │   ├── TemelVarlik.cs         Soyut temel sınıf, IslemTuru, OdemeYontemi, DogrulamaHatasi
-│   ├── Varliklar.cs           Kategori, Hesap, Islem, ButceHedefi, TekrarlayanIslem, BirikimKumbarasi
+│   ├── Varliklar.cs           Kategori, Hesap, Kullanici, Islem, ButceHedefi, TekrarlayanIslem, BirikimKumbarasi
 │   └── Raporlar/              Arayüzde gösterilen salt-okunur görünüm modelleri (record)
 ├── Data/
 │   ├── FinansDbContext.cs     EF Core bağlamı, ilişkiler, başlangıç verileri, kayıt öncesi doğrulama
@@ -115,12 +118,16 @@ KisiselFinansApp/KisiselFinansApp/
 │   └── Migrations/            Veritabanı şeması geçmişi
 ├── Services/
 │   ├── IFinansServisi.cs, FinansServisi.cs   CRUD işlemleri
-│   ├── RaporServisi.cs                       Aylık özet, bütçe durumu, CSV/JSON dışa aktarma
+│   ├── KimlikServisi.cs                      Giriş şifresi (tuzlu PBKDF2 özeti)
+│   ├── RaporServisi.cs                       Aylık özet, cüzdan özeti, bütçe durumu, CSV/JSON dışa aktarma
 │   └── YapayZeka/                            Sağlayıcılar ve bütçe analiz servisi
 └── UI/
-    ├── Sayfalar/              SayfaTemeli (soyut) ve 8 sayfa: Genel Bakış, İşlemler, Hesaplar, Bütçe, Kumbaralar, Sabitler, Yapay Zeka, Veri & Yedek
+    ├── Sayfalar/              SayfaTemeli (soyut) ve 9 sayfa: Ana Sayfa, Harcamalarım, Cüzdanım, Aylık Özet, Bütçe, Kumbaralar, Sabitler, Yapay Zeka, Veri & Yedek
     ├── Bilesenler/            Tema paleti, özel çizimli kart/grafik/menü bileşenleri, web tarzı ızgara
+    ├── GirisFormu.cs          Şifreli giriş / ilk şifre oluşturma ekranı
+    ├── HizliIslemKarti.cs     Tek satırda harcama/gelir girişi
     ├── IslemDialogu.cs        İşlem ekleme/düzenleme penceresi
+    ├── FormDialogu.cs         Kart/hesap ve şifre değiştirme pencereleri
     └── SvgIkonlar.cs          Kodla üretilen SVG ikonlar
 ```
 
@@ -128,7 +135,7 @@ KisiselFinansApp/KisiselFinansApp/
 
 | Kavram | Nerede |
 |---|---|
-| Sınıflar ve nesneler | `Models/Varliklar.cs` içindeki altı varlık sınıfı |
+| Sınıflar ve nesneler | `Models/Varliklar.cs` içindeki yedi varlık sınıfı |
 | Kapsülleme | Hesaplanan salt-okunur özellikler (`Islem.BakiyeEtkisi`, `BirikimKumbarasi.TamamlanmaOrani`), `private readonly` alanlar, `BirikimKumbarasi.ParaEkle` ile kontrollü durum değişikliği |
 | Kalıtım | Tüm varlıklar `TemelVarlik`'ten; `OllamaSaglayici` ve `GeminiSaglayici` `HttpYapayZekaSaglayici`'dan; tüm sayfalar `SayfaTemeli`'nden; özel bileşenler `CizimKontrolu`'ndan türer |
 | Soyut sınıf | `TemelVarlik`, `HttpYapayZekaSaglayici`, `SayfaTemeli`, `CizimKontrolu` |
@@ -160,6 +167,9 @@ erDiagram
         int Id PK
         string Ad
         decimal AcilisBakiyesi
+        string Banka
+        string Tip
+        decimal KartLimiti
     }
     Islemler {
         int Id PK
@@ -190,6 +200,13 @@ erDiagram
         int AyinGunu
         bool AktifMi
     }
+    Kullanicilar {
+        int Id PK
+        string Ad
+        blob SifreOzeti
+        blob SifreTuzu
+        int TekrarSayisi
+    }
     Kumbaralar {
         int Id PK
         string Ad
@@ -199,6 +216,8 @@ erDiagram
 ```
 
 - Hesap bakiyesi saklanmaz, `AcilisBakiyesi + işlemler` olarak hesaplanır; böylece tutarsızlık oluşmaz.
+- Giriş şifresi düz metin saklanmaz (PBKDF2-SHA256, rastgele tuz). Şifre yalnızca uygulamanın açılışını korur; `finans.db` dosyasının kendisi şifrelenmez.
+- Limiti girilmiş kredi kartında "kalan" = limit + bakiye (kullanılabilir limit). Kart limitleri Cüzdanım'daki toplam paraya katılmaz, kart borcu düşülür.
 - Bütçe limiti tanımlandığı aydan itibaren, yeni bir limit girilene kadar geçerlidir.
 - İşlem bulunan hesap ve kategoriler silinemez (`Restrict`); sabit işlem silinirse ondan üretilmiş işlemler korunur (`SetNull`).
 - Kategori+tür, hesap adı, kumbara adı ve kategori+dönem için benzersiz indeksler vardır.
