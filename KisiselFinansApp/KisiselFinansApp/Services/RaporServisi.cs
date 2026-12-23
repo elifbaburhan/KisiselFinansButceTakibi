@@ -18,6 +18,8 @@ namespace KisiselFinansApp.Services
     {
         AylikOzetRaporu AylikOzetHazirla(int ay, int yil);
         List<ButceEsikDurumu> ButceDurumuGetir(int ay, int yil);
+        CuzdanOzeti CuzdanOzetiHazirla(int ay, int yil);
+        List<HareketSatiri> HesapHareketleriGetir(int hesapId, DateTime bitis);
         void CsvDisaAktar(string dosyaYolu);
         void JsonDisaAktar(string dosyaYolu);
     }
@@ -49,13 +51,7 @@ namespace KisiselFinansApp.Services
             decimal gelir = donem.Where(i => i.Tur == IslemTuru.Gelir).Sum(i => i.Tutar);
             decimal gider = donem.Where(i => i.Tur == IslemTuru.Gider).Sum(i => i.Tutar);
 
-            var dagilim = donem
-                .Where(i => i.Tur == IslemTuru.Gider)
-                .GroupBy(i => i.Kategori)
-                .Select(g => new { Kategori = g.Key, Tutar = g.Sum(i => i.Tutar) })
-                .OrderByDescending(x => x.Tutar)
-                .Select(x => new KategoriSatiri(x.Kategori, x.Tutar, gider <= 0 ? 0 : (double)(x.Tutar / gider * 100m)))
-                .ToList();
+            var dagilim = GiderDagilimi(donem);
 
             var trend = Enumerable.Range(0, 6)
                 .Select(i => referans.AddMonths(i - 5))
@@ -80,6 +76,88 @@ namespace KisiselFinansApp.Services
                 AylikTrend = trend,
                 ButceDurumu = ButceDurumuGetir(ay, yil)
             };
+        }
+
+        private static List<KategoriSatiri> GiderDagilimi(IEnumerable<IslemSatiri> islemler)
+        {
+            var giderler = islemler.Where(i => i.Tur == IslemTuru.Gider).ToList();
+            decimal toplam = giderler.Sum(i => i.Tutar);
+            return giderler
+                .GroupBy(i => i.Kategori)
+                .Select(g => new { Kategori = g.Key, Tutar = g.Sum(i => i.Tutar) })
+                .OrderByDescending(x => x.Tutar)
+                .Select(x => new KategoriSatiri(x.Kategori, x.Tutar, (double)(x.Tutar / toplam * 100m)))
+                .ToList();
+        }
+
+        private static decimal Etki(string tur, decimal tutar) => tur == IslemTuru.Gelir ? tutar : -tutar;
+
+        /// <summary>Her kartta ve toplamda: dönem başında ne vardı, ne geldi, nereye harcandı, ne kaldı.</summary>
+        public CuzdanOzeti CuzdanOzetiHazirla(int ay, int yil)
+        {
+            DonemiDogrula(ay, yil);
+            var bas = new DateTime(yil, ay, 1);
+            var son = bas.AddMonths(1).AddDays(-1);
+
+            var tumu = _finansServisi.IslemleriGetir(bitis: son);
+            var donem = tumu.Where(i => i.Tarih >= bas).ToList();
+            var oncekiEtki = tumu.Where(i => i.Tarih < bas)
+                .GroupBy(i => i.HesapId)
+                .ToDictionary(g => g.Key, g => g.Sum(i => Etki(i.Tur, i.Tutar)));
+
+            var kartlar = _finansServisi.HesaplariGetir()
+                .Select(h =>
+                {
+                    var hareketler = donem.Where(i => i.HesapId == h.Id).ToList();
+                    return new KartDurumu(h,
+                        h.AcilisBakiyesi + oncekiEtki.GetValueOrDefault(h.Id),
+                        hareketler.Where(i => i.Tur == IslemTuru.Gelir).Sum(i => i.Tutar),
+                        hareketler.Where(i => i.Tur == IslemTuru.Gider).Sum(i => i.Tutar),
+                        GiderDagilimi(hareketler));
+                })
+                .ToList();
+
+            decimal donemBasi = kartlar.Sum(k => k.DonemBasiBakiye);
+            return new CuzdanOzeti
+            {
+                Kartlar = kartlar,
+                Harcamalar = GiderDagilimi(donem),
+                DonemBasi = donemBasi,
+                Gelir = kartlar.Sum(k => k.Gelir),
+                Harcanan = kartlar.Sum(k => k.Gider),
+                GunlukSeyir = GunlukSeyirHesapla(donem, donemBasi, bas, son)
+            };
+        }
+
+        /// <summary>Gün sonu kalan para. İçinde bulunulan ayda, ileri tarihli işlem yoksa bugünde biter.</summary>
+        private static List<GunlukKalan> GunlukSeyirHesapla(List<IslemSatiri> donem, decimal donemBasi, DateTime bas, DateTime son)
+        {
+            var bitis = son < DateTime.Today ? son : DateTime.Today;
+            if (donem.Count > 0 && donem.Max(i => i.Tarih.Date) is var sonIslem && sonIslem > bitis) bitis = sonIslem;
+
+            var gunler = donem.ToLookup(i => i.Tarih.Date);
+            var seyir = new List<GunlukKalan>();
+            decimal kalan = donemBasi;
+            for (var gun = bas; gun <= bitis; gun = gun.AddDays(1))
+            {
+                kalan += gunler[gun].Sum(i => Etki(i.Tur, i.Tutar));
+                seyir.Add(new GunlukKalan(gun, kalan, gunler[gun].Where(i => i.Tur == IslemTuru.Gider).Sum(i => i.Tutar)));
+            }
+            return seyir;
+        }
+
+        /// <summary>Hesabın verilen tarihe kadarki hareketleri; en yeni üstte, her satırda işlem sonrası kalan.</summary>
+        public List<HareketSatiri> HesapHareketleriGetir(int hesapId, DateTime bitis)
+        {
+            var hesap = _finansServisi.HesapGetir(hesapId);
+            decimal kalan = hesap.AcilisBakiyesi + hesap.KartLimiti;
+            var satirlar = _finansServisi.IslemleriGetir(bitis: bitis, hesapId: hesapId)
+                .OrderBy(i => i.Tarih).ThenBy(i => i.Id)
+                .Select(i => new HareketSatiri(i.Id, i.Tarih, i.Tur, i.Kategori, i.OdemeYontemi, i.Aciklama, i.Tutar,
+                    kalan += Etki(i.Tur, i.Tutar)))
+                .ToList();
+            satirlar.Reverse();
+            return satirlar;
         }
 
         /// <summary>

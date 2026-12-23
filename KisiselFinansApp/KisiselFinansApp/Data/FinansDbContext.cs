@@ -8,7 +8,7 @@ namespace KisiselFinansApp.Data
 {
     /// <summary>
     /// SQLite veritabanı bağlamı. Tablolar: Kategoriler, Hesaplar, Islemler, ButceHedefleri,
-    /// TekrarlayanIslemler, Kumbaralar.
+    /// TekrarlayanIslemler, Kumbaralar, Kullanicilar.
     /// </summary>
     public class FinansDbContext : DbContext
     {
@@ -21,6 +21,7 @@ namespace KisiselFinansApp.Data
         public DbSet<ButceHedefi> ButceHedefleri => Set<ButceHedefi>();
         public DbSet<TekrarlayanIslem> TekrarlayanIslemler => Set<TekrarlayanIslem>();
         public DbSet<BirikimKumbarasi> Kumbaralar => Set<BirikimKumbarasi>();
+        public DbSet<Kullanici> Kullanicilar => Set<Kullanici>();
 
         public FinansDbContext()
         {
@@ -68,6 +69,8 @@ namespace KisiselFinansApp.Data
             modelBuilder.Entity<Hesap>(e =>
             {
                 e.Property(h => h.Ad).HasMaxLength(50).IsRequired();
+                e.Property(h => h.Banka).HasMaxLength(50).IsRequired();
+                e.Property(h => h.Tip).HasConversion<string>().HasMaxLength(20);
                 e.HasIndex(h => h.Ad).IsUnique();
             });
 
@@ -112,6 +115,12 @@ namespace KisiselFinansApp.Data
                 e.HasIndex(k => k.Ad).IsUnique();
             });
 
+            modelBuilder.Entity<Kullanici>(e =>
+            {
+                e.ToTable("Kullanicilar");
+                e.Property(k => k.Ad).HasMaxLength(50).IsRequired();
+            });
+
             BaslangicVerileriniEkle(modelBuilder);
         }
 
@@ -130,10 +139,10 @@ namespace KisiselFinansApp.Data
                 new Kategori { Id = 8, Ad = "Ek Gelir", Tur = IslemTuru.Gelir, VarsayilanMi = true, OlusturmaTarihi = t });
 
             modelBuilder.Entity<Hesap>().HasData(
-                new Hesap { Id = 1, Ad = "Nakit", AcilisBakiyesi = 2500m, OlusturmaTarihi = t },
+                new Hesap { Id = 1, Ad = "Nakit", Tip = HesapTipi.Nakit, AcilisBakiyesi = 2500m, OlusturmaTarihi = t },
                 new Hesap { Id = 2, Ad = "Vadesiz Hesap", AcilisBakiyesi = 18500m, OlusturmaTarihi = t },
-                new Hesap { Id = 3, Ad = "Kredi Kartı", AcilisBakiyesi = 0m, OlusturmaTarihi = t },
-                new Hesap { Id = 4, Ad = "Birikim Hesabı", AcilisBakiyesi = 35000m, OlusturmaTarihi = t });
+                new Hesap { Id = 3, Ad = "Kredi Kartı", Tip = HesapTipi.KrediKarti, AcilisBakiyesi = 0m, OlusturmaTarihi = t },
+                new Hesap { Id = 4, Ad = "Birikim Hesabı", Tip = HesapTipi.Birikim, AcilisBakiyesi = 35000m, OlusturmaTarihi = t });
 
             modelBuilder.Entity<TekrarlayanIslem>().HasData(
                 new TekrarlayanIslem { Id = 1, Baslik = "Aylık Maaş", Tur = IslemTuru.Gelir, KategoriId = 7, HesapId = 2, OdemeYontemi = OdemeYontemi.BankaKarti, Tutar = 45000m, AyinGunu = 15, OlusturmaTarihi = t },

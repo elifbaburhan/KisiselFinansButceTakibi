@@ -82,8 +82,45 @@ namespace KisiselFinansApp.Services
 
             return hesaplar
                 .Select(h => new HesapOzeti(h.Id, h.Ad, h.AcilisBakiyesi,
-                    h.AcilisBakiyesi + etkiler.GetValueOrDefault(h.Id)))
+                    h.AcilisBakiyesi + etkiler.GetValueOrDefault(h.Id), h.Banka, h.Tip, h.KartLimiti))
                 .ToList();
+        }
+
+        public Hesap HesapGetir(int id)
+        {
+            using var db = _baglamFabrikasi();
+            return new Depo<Hesap>(db).Getir(id);
+        }
+
+        /// <summary>Id'si 0 olan hesabı ekler, diğerlerini günceller.</summary>
+        public void HesapKaydet(Hesap hesap)
+        {
+            ArgumentNullException.ThrowIfNull(hesap);
+            using var db = _baglamFabrikasi();
+            var depo = new Depo<Hesap>(db);
+            string ad = (hesap.Ad ?? string.Empty).Trim();
+
+            if (depo.VarMi(h => h.Ad == ad && h.Id != hesap.Id))
+                throw new InvalidOperationException($"'{ad}' adında bir kart/hesap zaten var. Ayırt edici bir ad girin (ör. banka adıyla).");
+
+            var kayit = hesap.Id == 0 ? new Hesap() : depo.Getir(hesap.Id);
+            kayit.Ad = ad;
+            kayit.Banka = (hesap.Banka ?? string.Empty).Trim();
+            kayit.Tip = hesap.Tip;
+            kayit.AcilisBakiyesi = hesap.AcilisBakiyesi;
+            kayit.KartLimiti = hesap.Tip == HesapTipi.KrediKarti ? hesap.KartLimiti : 0m;
+            if (hesap.Id == 0) depo.Ekle(kayit);
+            db.SaveChanges();
+        }
+
+        public void HesapSil(int id)
+        {
+            using var db = _baglamFabrikasi();
+            if (db.Islemler.Any(i => i.HesapId == id) || db.TekrarlayanIslemler.Any(t => t.HesapId == id))
+                throw new InvalidOperationException("Bu karta bağlı işlem veya sabit işlem var; silinemez.");
+            var depo = new Depo<Hesap>(db);
+            depo.Sil(depo.Getir(id));
+            db.SaveChanges();
         }
 
         #endregion

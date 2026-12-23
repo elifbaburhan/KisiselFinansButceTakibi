@@ -25,6 +25,31 @@ namespace KisiselFinansApp.Models
         public override string ToString() => Ad;
     }
 
+    public enum HesapTipi
+    {
+        Nakit = 1,
+        BankaKarti = 2,
+        KrediKarti = 3,
+        Birikim = 4
+    }
+
+    /// <summary>Uygulamaya şifreyle giren kullanıcı. Şifrenin kendisi değil, tuzlu özeti saklanır.</summary>
+    public class Kullanici : TemelVarlik
+    {
+        public string Ad { get; set; } = string.Empty;
+        public byte[] SifreOzeti { get; set; } = Array.Empty<byte>();
+        public byte[] SifreTuzu { get; set; } = Array.Empty<byte>();
+        public int TekrarSayisi { get; set; }
+
+        public override string VarlikAdi => "Kullanıcı";
+
+        protected override void DogrulamaKurallariniUygula(List<string> hatalar)
+        {
+            ZorunluMetin(hatalar, Ad, "Ad", 50);
+            if (SifreOzeti.Length == 0 || SifreTuzu.Length == 0) hatalar.Add("Şifre belirlenmelidir.");
+        }
+    }
+
     /// <summary>Para tutulan hesap (Nakit, banka hesabı, kredi kartı...).</summary>
     public class Hesap : TemelVarlik
     {
@@ -33,6 +58,13 @@ namespace KisiselFinansApp.Models
         /// <summary>Hesap açılırken girilen başlangıç bakiyesi. Güncel bakiye işlemlerden hesaplanır.</summary>
         public decimal AcilisBakiyesi { get; set; }
 
+        /// <summary>Kartın/hesabın ait olduğu banka (nakit için boş kalabilir).</summary>
+        public string Banka { get; set; } = string.Empty;
+        public HesapTipi Tip { get; set; } = HesapTipi.BankaKarti;
+
+        /// <summary>Kredi kartının toplam limiti; 0 = girilmemiş.</summary>
+        public decimal KartLimiti { get; set; }
+
         public ICollection<Islem> Islemler { get; set; } = new List<Islem>();
 
         public override string VarlikAdi => "Hesap";
@@ -40,6 +72,9 @@ namespace KisiselFinansApp.Models
         protected override void DogrulamaKurallariniUygula(List<string> hatalar)
         {
             ZorunluMetin(hatalar, Ad, "Hesap adı", 50);
+            if (Banka.Length > 50) hatalar.Add("Banka adı en fazla 50 karakter olabilir.");
+            if (KartLimiti < 0) hatalar.Add("Kart limiti negatif olamaz.");
+            if (KartLimiti > 0 && Tip != HesapTipi.KrediKarti) hatalar.Add("Limit yalnızca kredi kartına tanımlanabilir.");
         }
 
         public override string ToString() => Ad;

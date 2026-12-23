@@ -21,7 +21,48 @@ namespace KisiselFinansApp.Models.Raporlar
         public bool TaksitliMi => TaksitSayisi > 1;
     }
 
-    public sealed record HesapOzeti(int Id, string Hesap, decimal AcilisBakiyesi, decimal Bakiye);
+    public sealed record HesapOzeti(int Id, string Hesap, decimal AcilisBakiyesi, decimal Bakiye,
+        string Banka, HesapTipi Tip, decimal KartLimiti)
+    {
+        /// <summary>Listelerde gösterilen ad: "Banka • Hesap".</summary>
+        public string TamAd => string.IsNullOrEmpty(Banka) ? Hesap : $"{Banka} • {Hesap}";
+    }
+
+    /// <summary>
+    /// Bir kartın seçili dönemdeki durumu. Limiti girilmiş kredi kartında "kalan", kullanılabilir limittir.
+    /// </summary>
+    public sealed record KartDurumu(HesapOzeti Hesap, decimal DonemBasiBakiye, decimal Gelir, decimal Gider,
+        IReadOnlyList<KategoriSatiri> Harcamalar)
+    {
+        public decimal Bakiye => DonemBasiBakiye + Gelir - Gider;
+
+        /// <summary>Dönem boyunca harcanabilecek toplam: dönem başı bakiye (+ kart limiti) + gelir.</summary>
+        public decimal Toplam => DonemBasiBakiye + Hesap.KartLimiti + Gelir;
+        public decimal Kalan => Toplam - Gider;
+
+        /// <summary>Limiti bilinmeyen kredi kartında kalan hesaplanamaz; yalnızca borç gösterilebilir.</summary>
+        public bool LimitEksik => Hesap.Tip == HesapTipi.KrediKarti && Hesap.KartLimiti <= 0;
+    }
+
+    /// <summary>Hesap hareketi ve o işlemden sonra hesapta kalan tutar.</summary>
+    public sealed record HareketSatiri(int Id, DateTime Tarih, string Tur, string Kategori, OdemeYontemi OdemeYontemi,
+        string Aciklama, decimal Tutar, decimal Kalan);
+
+    public sealed record GunlukKalan(DateTime Tarih, decimal Kalan, decimal Harcanan);
+
+    /// <summary>Tüm hesapların toplamı: dönemdeki toplam para, harcanan ve kalan. Kart limitleri para sayılmaz.</summary>
+    public sealed class CuzdanOzeti
+    {
+        public IReadOnlyList<KartDurumu> Kartlar { get; init; } = Array.Empty<KartDurumu>();
+        public IReadOnlyList<KategoriSatiri> Harcamalar { get; init; } = Array.Empty<KategoriSatiri>();
+        public IReadOnlyList<GunlukKalan> GunlukSeyir { get; init; } = Array.Empty<GunlukKalan>();
+        public decimal DonemBasi { get; init; }
+        public decimal Gelir { get; init; }
+        public decimal Harcanan { get; init; }
+        public decimal ToplamPara => DonemBasi + Gelir;
+        public decimal Kalan => ToplamPara - Harcanan;
+        public double KalanOrani => ToplamPara <= 0 ? 0 : (double)(Kalan / ToplamPara * 100m);
+    }
 
     public sealed record KategoriSatiri(string Kategori, decimal Tutar, double Pay);
 

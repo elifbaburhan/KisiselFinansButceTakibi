@@ -14,6 +14,9 @@ namespace KisiselFinansApp.Services
         Kategori KategoriEkle(string ad, string tur);
 
         List<HesapOzeti> HesaplariGetir();
+        Hesap HesapGetir(int id);
+        void HesapKaydet(Hesap hesap);
+        void HesapSil(int id);
 
         List<IslemSatiri> IslemleriGetir(DateTime? baslangic = null, DateTime? bitis = null, int? hesapId = null);
         Islem IslemGetir(int id);

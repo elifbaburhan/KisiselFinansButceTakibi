@@ -143,7 +143,20 @@ namespace KisiselFinansApp.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Banka")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("KartLimiti")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tip")
+                        .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -159,28 +172,40 @@ namespace KisiselFinansApp.Data.Migrations
                             Id = 1,
                             AcilisBakiyesi = 2500m,
                             Ad = "Nakit",
-                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                            Banka = "",
+                            KartLimiti = 0m,
+                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Tip = "Nakit"
                         },
                         new
                         {
                             Id = 2,
                             AcilisBakiyesi = 18500m,
                             Ad = "Vadesiz Hesap",
-                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                            Banka = "",
+                            KartLimiti = 0m,
+                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Tip = "BankaKarti"
                         },
                         new
                         {
                             Id = 3,
                             AcilisBakiyesi = 0m,
                             Ad = "Kredi Kartı",
-                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                            Banka = "",
+                            KartLimiti = 0m,
+                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Tip = "KrediKarti"
                         },
                         new
                         {
                             Id = 4,
                             AcilisBakiyesi = 35000m,
                             Ad = "Birikim Hesabı",
-                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                            Banka = "",
+                            KartLimiti = 0m,
+                            OlusturmaTarihi = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Tip = "Birikim"
                         });
                 });
 
@@ -333,6 +358,36 @@ namespace KisiselFinansApp.Data.Migrations
                             Tur = "Gelir",
                             VarsayilanMi = true
                         });
+                });
+
+            modelBuilder.Entity("KisiselFinansApp.Models.Kullanici", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Ad")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("SifreOzeti")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<byte[]>("SifreTuzu")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("TekrarSayisi")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Kullanicilar", (string)null);
                 });
 
             modelBuilder.Entity("KisiselFinansApp.Models.TekrarlayanIslem", b =>
